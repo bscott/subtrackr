@@ -75,3 +75,42 @@ func TestHandlerServesSpec(t *testing.T) {
 	require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &body))
 	assert.Equal(t, "3.0.3", body["openapi"])
 }
+
+// A subscription fetched with GET can be sent back with PUT unchanged, so the
+// input schema must accept the shapes GET returns: tags as a list of tag
+// objects and dates as RFC 3339 timestamps.
+func TestSubscriptionInputAcceptsGetShapes(t *testing.T) {
+	var doc document
+	require.NoError(t, json.Unmarshal(Spec(), &doc))
+	input, ok := doc.Components.Schemas["SubscriptionInput"]
+	require.True(t, ok, "schema SubscriptionInput is missing")
+
+	var tags struct {
+		AnyOf []struct {
+			Type  string `json:"type"`
+			Items struct {
+				Type string `json:"type"`
+			} `json:"items"`
+		} `json:"anyOf"`
+	}
+	require.NoError(t, json.Unmarshal(input.Properties["tags"], &tags))
+	shapes := []string{}
+	for _, s := range tags.AnyOf {
+		shapes = append(shapes, s.Type+":"+s.Items.Type)
+	}
+	assert.ElementsMatch(t, []string{"string:", "array:string", "array:object"}, shapes)
+
+	for _, field := range []string{"start_date", "renewal_date", "cancellation_date"} {
+		var date struct {
+			AnyOf []struct {
+				Format string `json:"format"`
+			} `json:"anyOf"`
+		}
+		require.NoError(t, json.Unmarshal(input.Properties[field], &date), field)
+		formats := []string{}
+		for _, s := range date.AnyOf {
+			formats = append(formats, s.Format)
+		}
+		assert.ElementsMatch(t, []string{"date", "date-time"}, formats, field)
+	}
+}

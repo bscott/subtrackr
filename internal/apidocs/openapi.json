@@ -142,7 +142,7 @@
             }
           },
           "400": {
-            "description": "Invalid JSON, an unknown `category_id`, or an unsupported `to_cancel_reminder_days`.",
+            "description": "Invalid JSON, `tags` that cannot be matched by name, an unknown `category_id`, or an unsupported `to_cancel_reminder_days`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -248,7 +248,7 @@
             "description": "Updated. No response body."
           },
           "400": {
-            "description": "Invalid `id`, invalid JSON, or a rejected value. A rejected update may answer with an HTML fragment instead of JSON."
+            "description": "Invalid `id`, invalid JSON, `tags` that cannot be matched by name, or a rejected value. A rejected update may answer with an HTML fragment instead of JSON."
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
@@ -666,7 +666,7 @@
       },
       "SubscriptionInput": {
         "type": "object",
-        "description": "Fields accepted by create and update. Send them as a JSON object or form-encoded, with the same names. On update, only the fields present are changed. In a JSON body a `null` value is treated as absent.",
+        "description": "Fields accepted by create and update. Send them as a JSON object or form-encoded, with the same names. On update, only the fields present are changed. In a JSON body a `null` value is treated as absent. A subscription fetched with GET can be sent back with PUT unchanged.",
         "properties": {
           "name": {
             "type": "string"
@@ -711,8 +711,32 @@
             "description": "ID of an existing category. Omit for uncategorized."
           },
           "tags": {
-            "type": "string",
-            "description": "Comma-separated tag names, for example `streaming,family`. Replaces the existing tags; an empty string removes them all. A JSON array is not accepted."
+            "description": "Replaces the existing tags. Send a comma-separated string such as `streaming,family`, or in a JSON body a list of tag names or the list of tag objects a GET returns. Tags are matched by name and any `id` is ignored; a tag name may not contain a comma. An empty string or empty list removes all tags; leaving `tags` out, or sending `null`, keeps them.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "name"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            ]
           },
           "payment_method": {
             "type": "string"
@@ -730,18 +754,39 @@
           },
           "start_date": {
             "type": "string",
-            "format": "date",
-            "description": "First billing date. Format `YYYY-MM-DD`; an empty string clears it."
+            "description": "First billing date. Format `YYYY-MM-DD`, or the RFC 3339 timestamp a GET returns (its calendar date is kept). An empty string clears it.",
+            "anyOf": [
+              {
+                "format": "date"
+              },
+              {
+                "format": "date-time"
+              }
+            ]
           },
           "renewal_date": {
             "type": "string",
-            "format": "date",
-            "description": "Next renewal. Format `YYYY-MM-DD`; an empty string clears it."
+            "description": "Next renewal. Format `YYYY-MM-DD`, or the RFC 3339 timestamp a GET returns (its calendar date is kept). An empty string clears it.",
+            "anyOf": [
+              {
+                "format": "date"
+              },
+              {
+                "format": "date-time"
+              }
+            ]
           },
           "cancellation_date": {
             "type": "string",
-            "format": "date",
-            "description": "Date the subscription ends. Format `YYYY-MM-DD`; an empty string clears it."
+            "description": "Date the subscription ends. Format `YYYY-MM-DD`, or the RFC 3339 timestamp a GET returns (its calendar date is kept). An empty string clears it.",
+            "anyOf": [
+              {
+                "format": "date"
+              },
+              {
+                "format": "date-time"
+              }
+            ]
           },
           "url": {
             "type": "string",

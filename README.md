@@ -139,6 +139,14 @@ Themes persist across all pages and are saved per user. Change themes anytime fr
 
 ## ✨ What's New
 
+### v0.8.0
+- **OpenAPI spec**: the API is described at `/api/v1/openapi.json`, served without an API key, so scripts, API clients and AI agents can discover the endpoints and schemas. See [OpenAPI Specification](#openapi-specification).
+
+### v0.7.1
+- **JSON API bodies**: create and update accept JSON as well as form data, and a subscription fetched with GET can be sent back with PUT unchanged.
+- **Choose your exchange-rate source**: point `FIXER_API_URL` at any Fixer-compatible endpoint. See [Using another rate source](#using-another-rate-source).
+- Restoring a backup on another instance keeps each subscription's tags.
+
 ### v0.7.0
 - **To Cancel reminders**: mark a subscription you plan to cancel and get a reminder 3, 5 or 14 days before the last day you can cancel. See [To Cancel reminders](#to-cancel-reminders).
 - **ntfy and Gotify notifications**: send reminders and alerts to ntfy.sh or your own ntfy or Gotify server. See [ntfy and Gotify Notifications](#ntfy-and-gotify-notifications).
@@ -151,10 +159,6 @@ Themes persist across all pages and are saved per user. Change themes anytime fr
 
 ### v0.6.11
 - Security fixes for password reset links and email headers. Password reset emails now build their link only from **Settings → Base URL**, so set it if SubTrackr runs behind a reverse proxy.
-
-### v0.6.10
-- High-cost alert thresholds above 10,000 are now accepted.
-- Security hardening for the calendar and settings pages, and a [security policy](SECURITY.md) for reporting vulnerabilities.
 
 See the [releases page](https://github.com/bscott/subtrackr/releases) for full notes.
 
