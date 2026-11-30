@@ -38,7 +38,7 @@ test('dotted European dates persist without changing date inputs or export contr
     const json = await (await request.get('/api/export/json')).json();
     expect(json.subscriptions.find(s => s.id === sub.id).renewal_date).toMatch(new RegExp(`^${renewal}T`));
     const events = icalEvents(await (await request.get('/api/export/ical')).text());
-    expect(events.find(e => e.UID?.startsWith(`subtrackr-${sub.id}-`)).DTSTART).toBe(`${year}0224T000000Z`);
+    expect(events.find(e => e.UID?.startsWith(`subtrackr-${sub.id}-`))['DTSTART;VALUE=DATE']).toBe(`${year}0224`);
   } finally {
     await request.post('/api/settings/date-format', { form: { date_format: original } });
     await request.delete(`/api/subscriptions/${sub.id}`);

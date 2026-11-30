@@ -93,10 +93,11 @@ test('iCal export has a recurring event per active subscription and a cancel-by 
     expect(new Set(uids).size).toBe(uids.length);
 
     const compact = date => date.slice(0, 10).replace(/-/g, '');
+    const nextDay = date => new Date(Date.parse(date.slice(0, 10)) + 24 * 60 * 60 * 1000).toISOString();
     const renewal = events.find(e => e.UID?.startsWith(`subtrackr-${quarterly.id}-`));
     expect(renewal).toMatchObject({
-      DTSTART: `${compact(quarterly.renewal_date)}T000000Z`,
-      DTEND: `${compact(quarterly.renewal_date)}T010000Z`,
+      'DTSTART;VALUE=DATE': compact(quarterly.renewal_date),
+      'DTEND;VALUE=DATE': compact(nextDay(quarterly.renewal_date)),
       RRULE: 'FREQ=MONTHLY;INTERVAL=6',
       STATUS: 'CONFIRMED',
     });
@@ -105,7 +106,8 @@ test('iCal export has a recurring event per active subscription and a cancel-by 
 
     const cancelDay = new Date(Date.parse(quarterly.renewal_date) - 14 * 24 * 60 * 60 * 1000).toISOString();
     const cancelBy = events.find(e => e.UID?.startsWith(`subtrackr-cancelby-${quarterly.id}-`));
-    expect(cancelBy?.DTSTART).toBe(`${compact(cancelDay)}T000000Z`);
+    expect(cancelBy?.['DTSTART;VALUE=DATE']).toBe(compact(cancelDay));
+    expect(cancelBy?.['DTEND;VALUE=DATE']).toBe(compact(nextDay(cancelDay)));
     expect(cancelBy?.RRULE).toBeUndefined();
     expect(cancelBy?.DESCRIPTION).toContain(`renews on ${quarterly.renewal_date.slice(0, 10)} (14 days notice required)`);
 
