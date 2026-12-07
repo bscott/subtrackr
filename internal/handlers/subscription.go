@@ -580,8 +580,10 @@ func (h *SubscriptionHandler) generateICalContent(forSubscription bool) (string,
 	now := time.Now()
 	for _, sub := range subscriptions {
 		if sub.RenewalDate != nil && sub.Status == "Active" {
-			dtStart := sub.RenewalDate.Format("20060102T150000Z")
-			dtEnd := sub.RenewalDate.Add(1 * time.Hour).Format("20060102T150000Z")
+			// Renewals have no time of day: an all-day event shows on the same date
+			// in every time zone, where a 00:00Z event moves a day back west of UTC
+			dtStart := sub.RenewalDate.UTC().Format("20060102")
+			dtEnd := sub.RenewalDate.UTC().AddDate(0, 0, 1).Format("20060102")
 			dtStamp := now.Format("20060102T150000Z")
 			uid := fmt.Sprintf("subtrackr-%d-%d@subtrackr", sub.ID, sub.RenewalDate.Unix())
 
@@ -600,8 +602,8 @@ func (h *SubscriptionHandler) generateICalContent(forSubscription bool) (string,
 			icalContent += "BEGIN:VEVENT\r\n"
 			icalContent += fmt.Sprintf("UID:%s\r\n", uid)
 			icalContent += fmt.Sprintf("DTSTAMP:%s\r\n", dtStamp)
-			icalContent += fmt.Sprintf("DTSTART:%s\r\n", dtStart)
-			icalContent += fmt.Sprintf("DTEND:%s\r\n", dtEnd)
+			icalContent += fmt.Sprintf("DTSTART;VALUE=DATE:%s\r\n", dtStart)
+			icalContent += fmt.Sprintf("DTEND;VALUE=DATE:%s\r\n", dtEnd)
 			icalContent += fmt.Sprintf("SUMMARY:%s\r\n", escapeICalText(summary))
 			icalContent += fmt.Sprintf("DESCRIPTION:%s\r\n", escapeICalText(description))
 			icalContent += "STATUS:CONFIRMED\r\n"
@@ -630,15 +632,15 @@ func (h *SubscriptionHandler) generateICalContent(forSubscription bool) (string,
 			// show the last day to cancel and not just the renewal itself. No RRULE:
 			// the deadline is derived from the current renewal date each refresh.
 			if cancelBy := sub.CancelByDate(); cancelBy != nil {
-				cancelStart := cancelBy.Format("20060102T150000Z")
-				cancelEnd := cancelBy.Add(1 * time.Hour).Format("20060102T150000Z")
+				cancelStart := cancelBy.UTC().Format("20060102")
+				cancelEnd := cancelBy.UTC().AddDate(0, 0, 1).Format("20060102")
 				cancelUID := fmt.Sprintf("subtrackr-cancelby-%d-%d@subtrackr", sub.ID, cancelBy.Unix())
 
 				icalContent += "BEGIN:VEVENT\r\n"
 				icalContent += fmt.Sprintf("UID:%s\r\n", cancelUID)
 				icalContent += fmt.Sprintf("DTSTAMP:%s\r\n", dtStamp)
-				icalContent += fmt.Sprintf("DTSTART:%s\r\n", cancelStart)
-				icalContent += fmt.Sprintf("DTEND:%s\r\n", cancelEnd)
+				icalContent += fmt.Sprintf("DTSTART;VALUE=DATE:%s\r\n", cancelStart)
+				icalContent += fmt.Sprintf("DTEND;VALUE=DATE:%s\r\n", cancelEnd)
 				cancelDescription := fmt.Sprintf("Last day to cancel %s before it renews on %s (%d days notice required).",
 					sub.Name, sub.RenewalDate.Format("2006-01-02"), sub.CancellationNoticeDays)
 				if sub.URL != "" {

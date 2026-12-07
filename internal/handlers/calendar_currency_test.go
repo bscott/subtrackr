@@ -164,8 +164,19 @@ func TestCalendar_KeepsCancellationEventsAlongsideConvertedCosts(t *testing.T) {
 	assert.Contains(t, ical, "SUMMARY:Foreign subscription Renewal")
 
 	cancelEvent := findICalEvent(t, ical, "UID:subtrackr-cancelby-")
-	assert.Contains(t, cancelEvent, "\r\nDTSTART:20990308T120000Z\r\n")
+	assert.Contains(t, cancelEvent, "\r\nDTSTART;VALUE=DATE:20990308\r\n")
 	assert.Contains(t, cancelEvent, "\r\nSUMMARY:Cancel Foreign subscription by today\r\n")
+}
+
+func TestICal_RenewalIsAnAllDayEvent(t *testing.T) {
+	router := newCalendarCurrencyTestRouter(t, true)
+	recorder := httptest.NewRecorder()
+	router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/api/export/ical", nil))
+	require.Equal(t, http.StatusOK, recorder.Code)
+
+	renewal := findICalEvent(t, recorder.Body.String(), "SUMMARY:Foreign subscription Renewal")
+	assert.Contains(t, renewal, "\r\nDTSTART;VALUE=DATE:20990315\r\n")
+	assert.Contains(t, renewal, "\r\nDTEND;VALUE=DATE:20990316\r\n")
 }
 
 // findICalEvent returns the VEVENT block containing marker, failing the test
