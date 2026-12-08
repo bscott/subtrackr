@@ -8,6 +8,7 @@ import (
 	"html/template"
 	"io"
 	"log"
+	"math"
 	"net/http"
 	"sort"
 	"strconv"
@@ -371,6 +372,64 @@ func parseToCancelReminderDays(s string) (int, bool) {
 		return 0, false
 	}
 	return v, true
+}
+
+// Values the subscription form offers; the API accepts the same ones.
+var (
+	validSchedules = []string{"Monthly", "Annual", "Weekly", "Daily", "Quarterly"}
+	validStatuses  = []string{"Active", "Cancelled", "Paused", "Trial"}
+	validUsages    = []string{"High", "Medium", "Low", "None"}
+)
+
+// parseCost reads a posted cost. A cost may be zero (a free tier or trial)
+// but not negative, and must be a finite number.
+func parseCost(val string) (float64, string) {
+	cost, err := strconv.ParseFloat(strings.TrimSpace(val), 64)
+	if err != nil || math.IsNaN(cost) || math.IsInf(cost, 0) {
+		return 0, "Cost must be a number."
+	}
+	if cost < 0 {
+		return 0, "Cost must not be negative."
+	}
+	return cost, ""
+}
+
+// canonicalChoice returns the allowed value that matches value ignoring case,
+// so an API client sending "high" stores "High".
+func canonicalChoice(value string, allowed []string) (string, bool) {
+	for _, choice := range allowed {
+		if strings.EqualFold(strings.TrimSpace(value), choice) {
+			return choice, true
+		}
+	}
+	return value, false
+}
+
+// validateSubscriptionInput checks, and spells as the form does, the fields a
+// request set. checked reports whether a field was part of the request, so an
+// update that leaves a field out is not refused over a value stored before
+// validation existed.
+func validateSubscriptionInput(sub *models.Subscription, checked func(field string) bool) string {
+	var ok bool
+	if checked("name") && strings.TrimSpace(sub.Name) == "" {
+		return "Name is required."
+	}
+	if checked("schedule") {
+		if sub.Schedule, ok = canonicalChoice(sub.Schedule, validSchedules); !ok {
+			return "Schedule must be one of " + strings.Join(validSchedules, ", ") + "."
+		}
+	}
+	if checked("status") {
+		if sub.Status, ok = canonicalChoice(sub.Status, validStatuses); !ok {
+			return "Status must be one of " + strings.Join(validStatuses, ", ") + "."
+		}
+	}
+	if checked("usage") && strings.TrimSpace(sub.Usage) != "" {
+		if sub.Usage, ok = canonicalChoice(sub.Usage, validUsages); !ok {
+			return "Usage must be one of " + strings.Join(validUsages, ", ") + ", or empty."
+		}
+	}
+	return ""
 }
 
 // respondSubscriptionFormError reports a rejected submission in the open form for
@@ -923,10 +982,17 @@ func (h *SubscriptionHandler) CreateSubscription(c *gin.Context) {
 			subscription.CategoryID = uint(categoryID)
 		}
 	}
+	// Like the form, a request that leaves these out gets the form's defaults.
 	subscription.Schedule = c.PostForm("schedule")
+	if subscription.Schedule == "" {
+		subscription.Schedule = "Monthly"
+	}
 	subscription.ScheduleInterval = parseScheduleInterval(c.PostForm("schedule_interval"))
 	subscription.ShareCount = parseShareCount(c.PostForm("share_count"))
 	subscription.Status = c.PostForm("status")
+	if subscription.Status == "" {
+		subscription.Status = "Active"
+	}
 	subscription.OriginalCurrency = c.PostForm("original_currency")
 	if subscription.OriginalCurrency == "" {
 		subscription.OriginalCurrency = h.settingsService.GetCurrency()
@@ -959,8 +1025,9 @@ func (h *SubscriptionHandler) CreateSubscription(c *gin.Context) {
 
 	// Parse cost
 	if costStr := c.PostForm("cost"); costStr != "" {
-		if cost, err := strconv.ParseFloat(costStr, 64); err == nil {
-			subscription.Cost = cost
+		if subscription.Cost, msg = parseCost(costStr); msg != "" {
+			respondSubscriptionFormError(c, msg)
+			return
 		}
 	}
 
@@ -987,6 +1054,10 @@ func (h *SubscriptionHandler) CreateSubscription(c *gin.Context) {
 		return
 	}
 	subscription.ToCancelReminderDays = reminderDays
+	if msg = validateSubscriptionInput(&subscription, func(string) bool { return true }); msg != "" {
+		respondSubscriptionFormError(c, msg)
+		return
+	}
 
 	// Fetch logo synchronously before creation if URL is provided and icon_url is empty
 	h.fetchAndSetLogo(&subscription)
@@ -1101,6 +1172,9 @@ func (h *SubscriptionHandler) UpdateSubscription(c *gin.Context) {
 	wasHighCost := h.isHighCostWithCurrency(existing)
 
 	termBefore, startBefore := existing.MinimumTermEnd, existing.StartDate
+	// The edit form posts every field back. A schedule, status or usage stored
+	// before validation existed is only checked once the request changes it.
+	storedChoices := map[string]string{"schedule": existing.Schedule, "status": existing.Status, "usage": existing.Usage}
 
 	// Merge form data: only update fields that were actually submitted
 	if val, ok := c.GetPostForm("name"); ok {
@@ -1183,9 +1257,22 @@ func (h *SubscriptionHandler) UpdateSubscription(c *gin.Context) {
 		existing.Autopay = autopay
 	}
 	if val, ok := c.GetPostForm("cost"); ok && val != "" {
-		if cost, err := strconv.ParseFloat(val, 64); err == nil {
-			existing.Cost = cost
+		cost, msg := parseCost(val)
+		if msg != "" {
+			respondSubscriptionFormError(c, msg)
+			return
 		}
+		existing.Cost = cost
+	}
+	if msg := validateSubscriptionInput(existing, func(field string) bool {
+		val, posted := c.GetPostForm(field)
+		if stored, isChoice := storedChoices[field]; isChoice {
+			return posted && val != stored
+		}
+		return posted
+	}); msg != "" {
+		respondSubscriptionFormError(c, msg)
+		return
 	}
 
 	// Parse dates — only update if the field was submitted
@@ -1366,6 +1453,40 @@ func (h *SubscriptionHandler) GetSubscriptionForm(c *gin.Context) {
 	})
 }
 
+// PreviewToCancel renders the form's cancel-by explanation for the values
+// currently in the form, so it follows edits before they are saved. It reads
+// the form only and stores nothing.
+func (h *SubscriptionHandler) PreviewToCancel(c *gin.Context) {
+	sub := models.Subscription{
+		Status:                 c.PostForm("status"),
+		Schedule:               c.PostForm("schedule"),
+		ScheduleInterval:       parseScheduleInterval(c.PostForm("schedule_interval")),
+		StartDate:              parseDatePtr(c.PostForm("start_date")),
+		RenewalDate:            parseDatePtr(c.PostForm("renewal_date")),
+		CancellationNoticeDays: models.ClampCancellationNoticeDays(parseCancellationNoticeDays(c.PostForm("cancellation_notice_days"))),
+	}
+	if canonical, ok := canonicalChoice(sub.Status, validStatuses); ok {
+		sub.Status = canonical
+	}
+	// An edit keeps the stored date calculation, which can differ near month end.
+	if id, err := strconv.ParseUint(c.PostForm("subscription_id"), 10, 32); err == nil {
+		if stored, err := h.service.GetByID(uint(id)); err == nil && stored != nil {
+			sub.DateCalculationVersion = stored.DateCalculationVersion
+		}
+	}
+	// An invalid term end is reported when the form is saved; here it is left out.
+	sub.MinimumTermEnd, _ = parseMinimumTermEnd(c.PostForm("minimum_term_end"))
+	sub.ToCancel, _ = lastPostedBool(c, "to_cancel")
+	sub.NormalizeToCancel()
+	sub.FillRenewalDateForPreview(time.Now())
+
+	c.HTML(http.StatusOK, "to-cancel-preview", gin.H{
+		"GoDateFormat": h.settingsService.GetGoDateFormat(),
+		"Subscription": &sub,
+		"Lang":         h.activeLang(),
+	})
+}
+
 // ExportCSV exports all subscriptions as CSV
 func (h *SubscriptionHandler) ExportCSV(c *gin.Context) {
 	subscriptions, err := h.service.GetAll()
@@ -1400,32 +1521,42 @@ func (h *SubscriptionHandler) ExportCSV(c *gin.Context) {
 		}
 		record := []string{
 			fmt.Sprintf("%d", sub.ID),
-			sub.Name,
-			categoryName,
+			csvText(sub.Name),
+			csvText(categoryName),
 			fmt.Sprintf("%.2f", sub.Cost),
-			currency,
+			csvText(currency),
 			sub.DisplaySchedule(),
 			fmt.Sprintf("%d", sub.ScheduleInterval),
 			sub.Status,
-			sub.PaymentMethod,
+			csvText(sub.PaymentMethod),
 			autopay,
-			sub.Account,
+			csvText(sub.Account),
 			formatDate(sub.StartDate),
 			formatDate(sub.RenewalDate),
 			formatDate(sub.CancellationDate),
 			strconv.Itoa(sub.CancellationNoticeDays),
-			sub.URL,
-			sub.Notes,
-			sub.Usage,
+			csvText(sub.URL),
+			csvText(sub.Notes),
+			csvText(sub.Usage),
 			sub.CreatedAt.Format("2006-01-02 15:04:05"),
 			strconv.FormatBool(sub.ToCancel),
 			strconv.Itoa(sub.ToCancelReminderDays),
-			sub.CustomerNumber,
-			sub.ContractNumber,
+			csvText(sub.CustomerNumber),
+			csvText(sub.ContractNumber),
 			formatDate(sub.MinimumTermEnd),
 		}
 		writer.Write(record)
 	}
+}
+
+// csvText guards a free-text CSV cell against formula injection: a value that
+// starts with = + - @ or a tab or carriage return is run as a formula by
+// spreadsheet apps, so it gets a leading apostrophe, which they show as text.
+func csvText(value string) string {
+	if value != "" && strings.ContainsRune("=+-@\t\r", rune(value[0])) {
+		return "'" + value
+	}
+	return value
 }
 
 // ExportJSON exports all subscriptions as JSON

@@ -683,14 +683,16 @@
         "description": "Fields accepted by create and update. Send them as a JSON object or form-encoded, with the same names. On update, only the fields present are changed. In a JSON body a `null` value is treated as absent. A subscription fetched with GET can be sent back with PUT unchanged.",
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "description": "Required when creating; must not be blank."
           },
           "label": {
             "type": "string"
           },
           "cost": {
             "type": "number",
-            "description": "Must be greater than 0."
+            "description": "Must not be negative. Zero is allowed, for a free tier or trial.",
+            "minimum": 0
           },
           "original_currency": {
             "type": "string",
@@ -704,7 +706,8 @@
               "Weekly",
               "Daily",
               "Quarterly"
-            ]
+            ],
+            "description": "Matched ignoring case and stored with the spelling shown."
           },
           "schedule_interval": {
             "type": "integer",
@@ -718,7 +721,8 @@
               "Cancelled",
               "Paused",
               "Trial"
-            ]
+            ],
+            "description": "Matched ignoring case and stored with the spelling shown."
           },
           "category_id": {
             "type": "integer",
@@ -841,7 +845,8 @@
               "Medium",
               "Low",
               "None"
-            ]
+            ],
+            "description": "Matched ignoring case and stored with the spelling shown."
           },
           "share_count": {
             "type": "integer",

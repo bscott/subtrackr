@@ -25,7 +25,7 @@ func loadShippedTemplates(t *testing.T) (*i18n.Catalog, func(name string, data a
 	t.Chdir("../..")
 	catalog := i18n.NewCatalog()
 	require.NoError(t, catalog.LoadDir("web/locales"))
-	tmpl := loadTemplates(catalog)
+	tmpl := loadTemplates(catalog, nil)
 	return catalog, func(name string, data any) string {
 		t.Helper()
 		var out bytes.Buffer

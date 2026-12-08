@@ -273,3 +273,68 @@ test('the customer number is searchable and markup in it is shown as text', asyn
     await request.delete(`/api/subscriptions/${created.id}`);
   }
 });
+
+test('the cancel-by explanation follows edits before they are saved', async ({ page, request }) => {
+  const name = `Live Preview ${Date.now()}`;
+  const today = new Date(`${formatDateInput(new Date())}T00:00:00Z`);
+  const renewal = addDays(today, 40);
+  const termEnd = addDays(today, 400);
+  const response = await request.post('/api/subscriptions', {
+    form: {
+      name, cost: '20', schedule: 'Monthly', status: 'Active', category_id: await firstCategoryID(request),
+      renewal_date: formatDateInput(renewal), cancellation_notice_days: '10', to_cancel: 'true', to_cancel_reminder_days: '5',
+    },
+  });
+  expect(response.ok()).toBeTruthy();
+  const created = await response.json();
+
+  try {
+    await gotoSubscriptions(page);
+    await openEditForm(page, name);
+    const deadline = form(page).locator('[data-to-cancel-deadline]');
+    await expect(deadline).toContainText(`Cancel by ${displayDate(addDays(renewal, -10))}.`);
+
+    await form(page).locator('#cancellation_notice_days').fill('20');
+    await expect(deadline).toContainText(`Cancel by ${displayDate(addDays(renewal, -20))}.`);
+    await expect(deadline).toContainText('That is 20 days before the renewal');
+
+    await form(page).locator('#minimum_term_end').fill(formatDateInput(termEnd));
+    await expect(deadline).toContainText(`Cancel by ${displayDate(addDays(termEnd, -20))}.`);
+    await expect(deadline).toContainText('minimum term ends on');
+
+    // A notice period longer than the time left warns at once.
+    await form(page).locator('#minimum_term_end').fill('');
+    await form(page).locator('#cancellation_notice_days').fill('60');
+    await expect(form(page).locator('[data-to-cancel-missed]')).toBeVisible();
+
+    // Nothing is saved until the form is.
+    const stored = await (await request.get(`/api/subscriptions/${created.id}`)).json();
+    expect(stored.cancellation_notice_days).toBe(10);
+    expect(stored.minimum_term_end).toBeNull();
+  } finally {
+    await request.delete(`/api/subscriptions/${created.id}`);
+  }
+});
+
+test('the list shows a minimum term even when there is no renewal date', async ({ page, request }) => {
+  const name = `Term No Renewal ${Date.now()}`;
+  const termEnd = addDays(new Date(`${formatDateInput(new Date())}T00:00:00Z`), 200);
+  // A trial gets no renewal date of its own.
+  const response = await request.post('/api/subscriptions', {
+    form: {
+      name, cost: '0', schedule: 'Monthly', status: 'Trial', category_id: await firstCategoryID(request),
+      minimum_term_end: formatDateInput(termEnd), cancellation_notice_days: '14',
+    },
+  });
+  expect(response.ok()).toBeTruthy();
+  const created = await response.json();
+
+  try {
+    expect(created.renewal_date).toBeNull();
+    await gotoSubscriptions(page);
+    await expect(row(page, name).locator('[data-minimum-term]')).toContainText(displayDate(termEnd));
+    await expect(row(page, name).locator('[data-cancel-by]')).toContainText(displayDate(addDays(termEnd, -14)));
+  } finally {
+    await request.delete(`/api/subscriptions/${created.id}`);
+  }
+});

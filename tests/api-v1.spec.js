@@ -158,27 +158,29 @@ v1('creates a subscription from the JSON body shown in the README', async ({ api
 
 const INVALID_CREATES = [
   ['an empty name', { name: '' }],
-  ['a zero cost', { cost: '0' }],
+  ['a blank name', { name: '   ' }],
   ['a negative cost', { cost: '-5' }],
+  ['a cost that is not a number', { cost: 'free' }],
   ['an unknown schedule', { schedule: 'Fortnightly' }],
   ['an unknown status', { status: 'Bogus' }],
   ['an unknown usage', { usage: 'Sometimes' }],
 ];
 for (const [label, fields] of INVALID_CREATES) {
   v1(`rejects creating a subscription with ${label}`, async ({ api }) => {
-    // BUG: models.Subscription declares `validate` rules (required name, cost > 0, schedule/status/usage
-    // enums) but nothing enforces them, so these are stored and skew totals and reminders.
-    v1.fail();
     const response = await api.post('/subscriptions', { form: { name: uniqueName('API v1 invalid'), cost: '5', schedule: 'Monthly', status: 'Active', category_id: String(api.category.id), ...fields } });
     if (response.status() === 201) api.data.track((await response.json()).id);
     expect(response.status()).toBe(400);
+    expect((await response.json()).error).toBeTruthy();
   });
 }
 
+v1('accepts a zero cost and enum values in any case', async ({ api }) => {
+  // A free tier or a $0 trial is a real subscription worth tracking.
+  const created = await api.create({ name: uniqueName('API v1 free'), cost: '0', schedule: 'monthly', status: 'trial', usage: 'high' });
+  expect(created).toMatchObject({ cost: 0, schedule: 'Monthly', status: 'Trial', usage: 'High' });
+});
+
 v1('rejects updating a subscription to an unknown status', async ({ api }) => {
-  // BUG: same missing validation on update; status "Bogus" is saved and the subscription
-  // silently drops out of every Active/Cancelled total.
-  v1.fail();
   const created = await api.create({ name: uniqueName('API v1 invalid update') });
   const response = await api.put(`/subscriptions/${created.id}`, { form: { status: 'Bogus' } });
   expect(response.status()).toBe(400);

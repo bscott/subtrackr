@@ -395,7 +395,6 @@ func validateToCancelReminderDays(days int) error {
 	return fmt.Errorf("invalid to_cancel_reminder_days %d: must be 3, 5, or 14", days)
 }
 
-// parseOptionalDate parses a YYYY-MM-DD date. An empty value means no date.
 // parseReferenceNumber trims a customer or contract number and rejects one
 // longer than the model allows.
 func parseReferenceNumber(field, value string) (string, error) {
@@ -414,6 +413,7 @@ func validateMinimumTerm(sub *models.Subscription) error {
 	return nil
 }
 
+// parseOptionalDate parses a YYYY-MM-DD date. An empty value means no date.
 func parseOptionalDate(field, value string) (*time.Time, error) {
 	if value == "" {
 		return nil, nil

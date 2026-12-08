@@ -346,30 +346,7 @@
                             <option value="14" {{if eq $days 14}}selected{{end}}>{{printf (t .Lang "form.to_cancel_days_before") 14}}</option>
                         </select>
                     </div>
-                    {{if .IsEdit}}
-                    {{with .Subscription.ToCancelDeadline}}
-                    <div data-to-cancel-deadline class="text-xs text-gray-600 dark:text-gray-400">
-                        <span class="font-medium text-gray-800 dark:text-gray-200">{{t $.Lang "subscriptions.cancel_by"}} {{.Format $df}}.</span>
-                        {{if and $.Subscription.CancelsAtTermEnd $.Subscription.CancelByDate}}
-                        {{printf (t $.Lang "form.to_cancel_deadline_term_notice") $.Subscription.CancellationNoticeDays ($.Subscription.MinimumTermEnd.Format $df)}}
-                        {{else if $.Subscription.CancelsAtTermEnd}}
-                        {{t $.Lang "form.to_cancel_deadline_term"}}
-                        {{else if $.Subscription.CancelByDate}}
-                        {{printf (t $.Lang "form.to_cancel_deadline_notice") $.Subscription.CancellationNoticeDays ($.Subscription.RenewalDate.Format $df)}}
-                        {{else}}
-                        {{t $.Lang "form.to_cancel_deadline_renewal"}}
-                        {{end}}
-                    </div>
-                    {{else}}
-                    <p data-to-cancel-no-deadline class="text-xs text-amber-700 dark:text-amber-300">{{t $.Lang "form.to_cancel_no_deadline"}}</p>
-                    {{end}}
-                    {{if .Subscription.ToCancelDeadlineMissed}}
-                    <p data-to-cancel-missed role="status" class="text-xs text-red-700 dark:text-red-300">{{t .Lang "form.to_cancel_missed"}}</p>
-                    {{end}}
-                    {{if and .Subscription.ToCancel (eq .Subscription.Status "Paused")}}
-                    <p data-to-cancel-paused class="text-xs text-amber-700 dark:text-amber-300">{{t .Lang "form.to_cancel_paused"}}</p>
-                    {{end}}
-                    {{end}}
+                    <div id="to-cancel-preview" aria-live="polite" class="space-y-3" data-subscription-id="{{if .IsEdit}}{{.Subscription.ID}}{{end}}">{{template "to-cancel-preview" .}}</div>
                 </div>
             </div>
         </div>
@@ -409,6 +386,45 @@
 
     toCancel.addEventListener('change', syncToCancel);
     status.addEventListener('change', syncToCancel);
+
+    // Re-render the cancel-by explanation for the values being edited. The
+    // server works it out, so the preview matches what saving would show.
+    const preview = document.getElementById('to-cancel-preview');
+    const form = toCancel.form;
+    const watched = ['status', 'schedule', 'schedule_interval', 'start_date', 'renewal_date',
+        'cancellation_notice_days', 'minimum_term_end', 'to_cancel'];
+    let timer = null;
+    let latest = 0;
+    function previewBody() {
+        const body = new URLSearchParams(new FormData(form));
+        if (preview.dataset.subscriptionId) body.set('subscription_id', preview.dataset.subscriptionId);
+        return body;
+    }
+    function refreshPreview() {
+        clearTimeout(timer);
+        timer = setTimeout(async function () {
+            if (!toCancel.checked) return;
+            const request = ++latest;
+            try {
+                const response = await fetch('/form/subscription/to-cancel-preview', {
+                    method: 'POST',
+                    headers: { 'HX-Request': 'true' },
+                    body: previewBody(),
+                });
+                // A login redirect or an error keeps the last explanation shown.
+                if (!response.ok || response.redirected || request !== latest) return;
+                preview.innerHTML = await response.text();
+            } catch (e) { /* offline: keep what is shown */ }
+        }, 250);
+    }
+    if (preview && form) {
+        form.addEventListener('change', function (event) {
+            if (watched.includes(event.target.name)) refreshPreview();
+        });
+        form.addEventListener('input', function (event) {
+            if (event.target.name === 'cancellation_notice_days') refreshPreview();
+        });
+    }
 })();
 
 // Inline category creation functions
@@ -602,3 +618,31 @@ initRenewalCalculator();
 // Also initialize on DOM content loaded as backup
 document.addEventListener('DOMContentLoaded', initRenewalCalculator);
 </script>
+
+{{/* The cancel-by explanation under "plan to cancel". The form shows it for the
+   saved values, and /form/subscription/to-cancel-preview renders it again for
+   the values being edited. */}}
+{{define "to-cancel-preview"}}{{with .Subscription}}{{$df := or $.GoDateFormat "2006-01-02"}}
+{{with .ToCancelDeadline}}
+<div data-to-cancel-deadline class="text-xs text-gray-600 dark:text-gray-400">
+    <span class="font-medium text-gray-800 dark:text-gray-200">{{t $.Lang "subscriptions.cancel_by"}} {{.Format $df}}.</span>
+    {{if and $.Subscription.CancelsAtTermEnd $.Subscription.CancelByDate}}
+    {{printf (t $.Lang "form.to_cancel_deadline_term_notice") $.Subscription.CancellationNoticeDays ($.Subscription.MinimumTermEnd.Format $df)}}
+    {{else if $.Subscription.CancelsAtTermEnd}}
+    {{t $.Lang "form.to_cancel_deadline_term"}}
+    {{else if $.Subscription.CancelByDate}}
+    {{printf (t $.Lang "form.to_cancel_deadline_notice") $.Subscription.CancellationNoticeDays ($.Subscription.RenewalDate.Format $df)}}
+    {{else}}
+    {{t $.Lang "form.to_cancel_deadline_renewal"}}
+    {{end}}
+</div>
+{{else}}
+<p data-to-cancel-no-deadline class="text-xs text-amber-700 dark:text-amber-300">{{t $.Lang "form.to_cancel_no_deadline"}}</p>
+{{end}}
+{{if .ToCancelDeadlineMissed}}
+<p data-to-cancel-missed role="status" class="text-xs text-red-700 dark:text-red-300">{{t $.Lang "form.to_cancel_missed"}}</p>
+{{end}}
+{{if and .ToCancel (eq .Status "Paused")}}
+<p data-to-cancel-paused class="text-xs text-amber-700 dark:text-amber-300">{{t $.Lang "form.to_cancel_paused"}}</p>
+{{end}}
+{{end}}{{end}}

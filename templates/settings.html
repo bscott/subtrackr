@@ -107,6 +107,7 @@
                 </div>
             </div>
         </header>
+        {{template "auth-warning" .}}
 
         <!-- Mobile Menu Overlay -->
         <div id="mobile-menu" class="hidden fixed inset-0 z-50 md:hidden">
@@ -977,7 +978,7 @@
             </div>
 
             <!-- Security Settings -->
-            <div class="border-t border-gray-200 dark:border-gray-700 pt-8">
+            <div id="security" class="border-t border-gray-200 dark:border-gray-700 pt-8 scroll-mt-20">
                 <h3 class="text-base font-medium text-gray-900 dark:text-white mb-4">{{t .Lang "settings.security"}}</h3>
                 <p class="text-sm text-gray-600 dark:text-gray-300 mb-4">{{t .Lang "settings.security_description"}}</p>
 

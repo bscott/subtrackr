@@ -23,6 +23,7 @@ A self-hosted subscription management application built with Go and HTMX. Track 
 - 🤖 **MCP Server**: AI integration via Model Context Protocol for Claude and other AI assistants
 - 🐳 **Docker Ready**: Easy deployment with Docker
 - 🔒 **Self-Hosted**: Your data stays on your server
+- 🔐 **Login**: Optional username and password, or single sign-on through OpenID Connect (Pocket ID, Authentik, Keycloak and others). Off on a fresh install, and every page warns until you turn it on
 - 📱 **Mobile Responsive**: Optimized mobile experience with hamburger menu navigation
 - ⌨️ **Keyboard Friendly**: The add/edit form and mobile menu keep keyboard focus inside, close with Escape and return focus where you left off
 - 📆 **Date Formats**: `MM/DD/YYYY`, `DD/MM/YYYY`, `YYYY-MM-DD` or `DD.MM.YYYY`
@@ -63,6 +64,8 @@ docker-compose up -d
 ```
 
 3. **Access SubTrackr**: Open http://localhost:8080
+
+4. **Turn on login**: A fresh install has **no login**, and every page shows a warning until you set one up. Anyone who can reach the port can see and change your data, so turn on login in **Settings → Security** before SubTrackr is reachable from anywhere but your own machine. See [Login and authentication](#-login-and-authentication).
 
 ### Option 2: Docker Run
 
@@ -141,6 +144,10 @@ Themes persist across all pages and are saved per user. Change themes anytime fr
 
 ### v0.8.0
 - **OpenAPI spec**: the API is described at `/api/v1/openapi.json`, served without an API key, so scripts, API clients and AI agents can discover the endpoints and schemas. See [OpenAPI Specification](#openapi-specification).
+- **Customer and contract numbers**: keep the provider's customer number and contract or policy number with each subscription. Both show in the list and can be searched.
+- **Minimum term end**: for contracts that only extend after a fixed term, the cancel-by date counts back from the end of the term instead of the next renewal.
+- **Login warning**: every page warns while no login is set up. See [Login and authentication](#-login-and-authentication).
+- **Stricter API input**: creating or updating a subscription now rejects an empty name, a negative cost and unknown schedule, status or usage values.
 
 ### v0.7.1
 - **JSON API bodies**: create and update accept JSON as well as form data, and a subscription fetched with GET can be sent back with PUT unchanged.
@@ -391,10 +398,26 @@ After upgrading, verify subscriptions, categories/tags, settings, reminders and 
 
 Committed upgrade tests cover a captured v0.6.10 fresh-install schema, a v0.3.0 schema upgraded through v0.6.10, and two older schema shapes with synthetic data, including repeated migrations and failure recovery. Direct upgrades from v0.1.0/v0.2.0 are not validated for application use; those schemas have a pre-existing missing-category-column issue. Custom single-column UNIQUE indexes can make GORM rebuild the affected table on each startup; the migration preserves their data and metadata, but this increases startup work. These tests do not guarantee compatibility with every customized or long-lived database, so retain and verify your backup.
 
+## 🔐 Login and authentication
+
+Login is **off** on a fresh install, so SubTrackr works as soon as it starts on a private machine. While no login is set up, every page shows a warning banner with a link to turn it on. You can hide the banner for 30 days at a time.
+
+Turn login on in **Settings → Security**. There are two ways to sign in, and you can use either or both:
+
+- **Username and password**: Turn on **Require login** and choose a username and a password of at least 8 characters. If an SMTP server is configured, **Forgot password** emails a reset link to the configured address.
+- **Single sign-on (OpenID Connect)**: Works with any provider that supports OIDC discovery, such as Pocket ID, Authentik, Keycloak, Authelia or Zitadel.
+  1. Set **Settings → Base URL** to the address you use to reach SubTrackr.
+  2. Register SubTrackr with your provider, using the callback URL shown in Settings (`<Base URL>/auth/oidc/callback`).
+  3. Enter the provider's issuer URL, client ID and client secret, and enable OIDC. The login page then offers a button for your provider.
+
+  SubTrackr lets in anyone your provider signs in for this client. Limit who can use the client in your provider, for example with a group or an access policy.
+
+Once login is on, every page and the web API need a session. Three things work without one: `/healthz`, the iCal subscription link (it carries its own secret token) and the `/api/v1` API, which uses API keys that only a signed-in user can create. SubTrackr keeps one set of data, so give access only to people who should see all of it.
+
 ## 🔐 Security Recommendations
 
 1. **Reverse Proxy**: Use Nginx/Traefik for HTTPS
-2. **Authentication**: Add basic auth or OAuth2 proxy
+2. **Authentication**: Turn on login before exposing SubTrackr (see [Login and authentication](#-login-and-authentication)). A proxy-level login such as an OAuth2 proxy can be added in front as well
 3. **Network**: Don't expose port 8080 directly to internet
 4. **Backups**: Regular backups of the data directory (see [Upgrading and backing up existing installations](#upgrading-and-backing-up-existing-installations))
 5. **Base URL**: Behind a reverse proxy, set **Settings → Base URL** to your public address. Password reset emails and iCal subscription links use it.

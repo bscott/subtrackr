@@ -12,7 +12,7 @@ type Subscription struct {
 	ID                             uint       `json:"id" gorm:"primaryKey"`
 	Name                           string     `json:"name" gorm:"not null" validate:"required"`
 	Label                          string     `json:"label" gorm:"size:120"` // Optional sub-label to distinguish multiple subs of the same service (e.g. domain name, family member)
-	Cost                           float64    `json:"cost" gorm:"not null" validate:"required,gt=0"`
+	Cost                           float64    `json:"cost" gorm:"not null" validate:"gte=0"`
 	OriginalCurrency               string     `json:"original_currency" gorm:"size:3;default:'USD'"`
 	Schedule                       string     `json:"schedule" gorm:"not null" validate:"required,oneof=Monthly Annual Weekly Daily Quarterly"`
 	Status                         string     `json:"status" gorm:"not null" validate:"required,oneof=Active Cancelled Paused Trial"`
@@ -358,6 +358,19 @@ func (s *Subscription) BeforeCreate(tx *gorm.DB) error {
 		s.calculateNextRenewalDate()
 	}
 	return nil
+}
+
+// FillRenewalDateForPreview sets the renewal date an unsaved form would end up
+// with: an active subscription without one gets the next date from its
+// schedule, as on create, and a date that has passed moves to the next one, as
+// on load. It writes nothing to the database.
+func (s *Subscription) FillRenewalDateForPreview(now time.Time) {
+	if s.Status != "Active" {
+		return
+	}
+	if s.RenewalDate == nil || !s.RenewalDate.After(now) {
+		s.calculateNextRenewalDate()
+	}
 }
 
 // AfterFind hook to auto-update renewal date if it has passed (Issue #29)
