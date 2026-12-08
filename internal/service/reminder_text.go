@@ -28,8 +28,8 @@ func buildRenewalReminderContent(sub *models.Subscription, daysUntil int, settin
 		return renewalReminderContent{
 			Title:  fmt.Sprintf("Cancellation Deadline: %s", sub.Name),
 			Header: "⏰ Cancellation Deadline",
-			Lead: fmt.Sprintf("Cancel %s by %s (%d %s left) if you don't want it to renew.",
-				sub.Name, cancelBy.Format(settings.GetGoDateFormatLong()), daysUntil, daysText),
+			Lead: fmt.Sprintf("Cancel %s by %s (%d %s left) if you don't want it to %s.",
+				sub.Name, cancelBy.Format(settings.GetGoDateFormatLong()), daysUntil, daysText, renewalVerb(sub)),
 			CancelBy: cancelBy,
 		}
 	}
@@ -38,6 +38,14 @@ func buildRenewalReminderContent(sub *models.Subscription, daysUntil int, settin
 		Header: "🔔 Renewal Reminder",
 		Lead:   fmt.Sprintf("Your subscription %s will renew in %d %s.", sub.Name, daysUntil, daysText),
 	}
+}
+
+// renewalVerb says what the subscription does if it is not cancelled in time.
+func renewalVerb(sub *models.Subscription) string {
+	if sub.CancelsAtTermEnd() {
+		return "extend past its minimum term"
+	}
+	return "renew"
 }
 
 // renewalReminderMessage builds the plain-text notification body shared by
@@ -54,6 +62,9 @@ func renewalReminderMessage(sub *models.Subscription, content renewalReminderCon
 	}
 	if sub.RenewalDate != nil {
 		message += fmt.Sprintf("Renewal Date: %s\n", sub.RenewalDate.Format(settings.GetGoDateFormatLong()))
+	}
+	if sub.CancelsAtTermEnd() {
+		message += fmt.Sprintf("Minimum Term Ends: %s\n", sub.MinimumTermEnd.Format(settings.GetGoDateFormatLong()))
 	}
 	if content.CancelBy != nil {
 		message += fmt.Sprintf("Cancel By: %s\n", content.CancelBy.Format(settings.GetGoDateFormatLong()))
@@ -113,13 +124,15 @@ func cancellationReminderText(sub *models.Subscription, daysUntil int, settings 
 
 // toCancelReminderContent is the channel-independent content of a to-cancel
 // reminder. Dates are already formatted; CancelBy is empty when no notice period
-// is set, in which case the renewal date is the deadline.
+// is set, in which case the renewal date (or the minimum term end while the term
+// runs) is the deadline. TermEnd is set only while a minimum term runs.
 type toCancelReminderContent struct {
 	Title    string
 	Header   string
 	Lead     string
 	CancelBy string
 	Renewal  string
+	TermEnd  string
 	URL      string
 }
 
@@ -139,6 +152,16 @@ func buildToCancelReminderContent(sub *models.Subscription, daysLeft int, settin
 		remaining = "last day"
 	case 1:
 		remaining = "1 day left"
+	}
+	if sub.CancelsAtTermEnd() {
+		content.TermEnd = sub.MinimumTermEnd.Format(dateFormat)
+		if cancelBy := sub.CancelByDate(); cancelBy != nil {
+			content.CancelBy = cancelBy.Format(dateFormat)
+			content.Lead = fmt.Sprintf("You planned to cancel %s. Cancel by %s (%s) to end it when its minimum term ends on %s.", sub.Name, content.CancelBy, remaining, content.TermEnd)
+			return content
+		}
+		content.Lead = fmt.Sprintf("You planned to cancel %s. Cancel before its minimum term ends on %s (%s).", sub.Name, content.TermEnd, remaining)
+		return content
 	}
 	if cancelBy := sub.CancelByDate(); cancelBy != nil {
 		content.CancelBy = cancelBy.Format(dateFormat)
@@ -163,7 +186,12 @@ func toCancelReminderMessage(sub *models.Subscription, content toCancelReminderC
 	if content.CancelBy != "" {
 		message += fmt.Sprintf("Cancel By: %s\n", content.CancelBy)
 	}
-	message += fmt.Sprintf("Renewal Date: %s\n", content.Renewal)
+	if content.TermEnd != "" {
+		message += fmt.Sprintf("Minimum Term Ends: %s\n", content.TermEnd)
+	}
+	if content.Renewal != "" {
+		message += fmt.Sprintf("Renewal Date: %s\n", content.Renewal)
+	}
 	if content.URL != "" {
 		message += fmt.Sprintf("URL: %s", content.URL)
 	}

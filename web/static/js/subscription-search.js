@@ -10,8 +10,9 @@
         let visibleRows = 0;
 
         rows.forEach((row) => {
-            const name = (row.dataset.searchName || '').toLocaleLowerCase();
-            const matches = query === '' || name.includes(query);
+            // Name, label, customer number and contract number; older markup has only the name.
+            const text = (row.dataset.searchText || row.dataset.searchName || '').toLocaleLowerCase();
+            const matches = query === '' || text.includes(query);
             row.hidden = !matches;
             if (matches) visibleRows++;
         });

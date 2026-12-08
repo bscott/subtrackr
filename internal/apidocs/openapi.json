@@ -559,6 +559,14 @@
           "account": {
             "type": "string"
           },
+          "customer_number": {
+            "type": "string",
+            "description": "The provider's number for the customer. One customer number often covers several contracts with the same provider. Empty when not set."
+          },
+          "contract_number": {
+            "type": "string",
+            "description": "The provider's number for this contract or policy, as a cancellation letter has to name it. Empty when not set."
+          },
           "start_date": {
             "type": "string",
             "format": "date-time",
@@ -573,6 +581,12 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "minimum_term_end": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "First date the contract can end after its minimum term (the date it would otherwise first extend). Until that day the cancel-by date is this date minus `cancellation_notice_days` instead of `renewal_date` minus it; from that day on the renewal date applies again. `null` when there is no minimum term."
           },
           "url": {
             "type": "string"
@@ -752,6 +766,16 @@
           "account": {
             "type": "string"
           },
+          "customer_number": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "The provider's number for the customer. Surrounding whitespace is trimmed; an empty string clears it."
+          },
+          "contract_number": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "The provider's number for this contract or policy. Surrounding whitespace is trimmed; an empty string clears it. A duplicated subscription starts without one."
+          },
           "start_date": {
             "type": "string",
             "description": "First billing date. Format `YYYY-MM-DD`, or the RFC 3339 timestamp a GET returns (its calendar date is kept). An empty string clears it.",
@@ -779,6 +803,18 @@
           "cancellation_date": {
             "type": "string",
             "description": "Date the subscription ends. Format `YYYY-MM-DD`, or the RFC 3339 timestamp a GET returns (its calendar date is kept). An empty string clears it.",
+            "anyOf": [
+              {
+                "format": "date"
+              },
+              {
+                "format": "date-time"
+              }
+            ]
+          },
+          "minimum_term_end": {
+            "type": "string",
+            "description": "First date the contract can end after its minimum term. Format `YYYY-MM-DD`, or the RFC 3339 timestamp a GET returns (its calendar date is kept). Must be after `start_date` when both are set. An empty string clears it; an unreadable date is rejected with 400.",
             "anyOf": [
               {
                 "format": "date"

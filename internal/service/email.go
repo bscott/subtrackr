@@ -277,7 +277,7 @@ func (e *EmailService) SendRenewalReminder(subscription *models.Subscription, da
 	<div class="container">
 		<h2>Subscription Renewal Reminder</h2>
 		<div class="reminder">
-			{{if .FormattedCancelByDate}}<strong>🔔 Reminder:</strong> Cancel <strong>{{.Subscription.Name}}</strong> by {{.FormattedCancelByDate}} ({{.DaysUntilRenewal}} {{if eq .DaysUntilRenewal 1}}day{{else}}days{{end}} left) if you don't want it to renew{{if .FormattedRenewalDate}} on {{.FormattedRenewalDate}}{{end}}.{{else}}<strong>🔔 Reminder:</strong> Your subscription <strong>{{.Subscription.Name}}</strong> will renew in {{.DaysUntilRenewal}} {{if eq .DaysUntilRenewal 1}}day{{else}}days{{end}}.{{end}}
+			{{if .FormattedCancelByDate}}<strong>🔔 Reminder:</strong> Cancel <strong>{{.Subscription.Name}}</strong> by {{.FormattedCancelByDate}} ({{.DaysUntilRenewal}} {{if eq .DaysUntilRenewal 1}}day{{else}}days{{end}} left) if you don't want it to {{if .FormattedTermEnd}}extend past its minimum term on {{.FormattedTermEnd}}{{else}}renew{{if .FormattedRenewalDate}} on {{.FormattedRenewalDate}}{{end}}{{end}}.{{else}}<strong>🔔 Reminder:</strong> Your subscription <strong>{{.Subscription.Name}}</strong> will renew in {{.DaysUntilRenewal}} {{if eq .DaysUntilRenewal 1}}day{{else}}days{{end}}.{{end}}
 		</div>
 		<div class="subscription-details">
 			<h3>Subscription Details</h3>
@@ -287,6 +287,7 @@ func (e *EmailService) SendRenewalReminder(subscription *models.Subscription, da
 			{{if and .Subscription.Category .Subscription.Category.Name}}<div class="detail-row"><span class="label">Category:</span> {{.Subscription.Category.Name}}</div>{{end}}
 			{{if .FormattedRenewalDate}}<div class="detail-row"><span class="label">Renewal Date:</span> {{.FormattedRenewalDate}}</div>{{end}}
 			{{if .FormattedCancelByDate}}<div class="detail-row"><span class="label">Cancel By:</span> {{.FormattedCancelByDate}}</div>{{end}}
+			{{if .FormattedTermEnd}}<div class="detail-row"><span class="label">Minimum Term Ends:</span> {{.FormattedTermEnd}}</div>{{end}}
 			{{if .Subscription.URL}}<div class="detail-row"><span class="label">URL:</span> <a href="{{.Subscription.URL}}">{{.Subscription.URL}}</a></div>{{end}}
 		</div>
 		<div class="footer">
@@ -305,6 +306,7 @@ func (e *EmailService) SendRenewalReminder(subscription *models.Subscription, da
 		Currency              string
 		FormattedRenewalDate  string
 		FormattedCancelByDate string
+		FormattedTermEnd      string
 	}
 
 	var formattedRenewal string
@@ -324,6 +326,9 @@ func (e *EmailService) SendRenewalReminder(subscription *models.Subscription, da
 		Currency:              currencyCode,
 		FormattedRenewalDate:  formattedRenewal,
 		FormattedCancelByDate: formattedCancelBy,
+	}
+	if subscription.CancelsAtTermEnd() {
+		data.FormattedTermEnd = subscription.MinimumTermEnd.Format(e.settingsService.GetGoDateFormatLong())
 	}
 
 	t, err := template.New("renewalReminder").Funcs(template.FuncMap{"formatAmount": FormatAmount}).Parse(tmpl)
@@ -476,7 +481,8 @@ func (e *EmailService) renderToCancelReminder(subscription *models.Subscription,
 			<div class="detail-row"><span class="label">Monthly Cost:</span> {{.CurrencySymbol}}{{formatAmount .Subscription.MonthlyCost .Currency}}</div>
 			{{if .Subscription.Category.Name}}<div class="detail-row"><span class="label">Category:</span> {{.Subscription.Category.Name}}</div>{{end}}
 			{{if .Content.CancelBy}}<div class="detail-row"><span class="label">Cancel By:</span> {{.Content.CancelBy}}</div>{{end}}
-			<div class="detail-row"><span class="label">Renewal Date:</span> {{.Content.Renewal}}</div>
+			{{if .Content.TermEnd}}<div class="detail-row"><span class="label">Minimum Term Ends:</span> {{.Content.TermEnd}}</div>{{end}}
+			{{if .Content.Renewal}}<div class="detail-row"><span class="label">Renewal Date:</span> {{.Content.Renewal}}</div>{{end}}
 			{{if .Content.URL}}<div class="detail-row"><span class="label">URL:</span> <a href="{{.Content.URL}}">{{.Content.URL}}</a></div>{{end}}
 		</div>
 		<div class="footer">

@@ -100,7 +100,7 @@ func TestSubscriptionInputAcceptsGetShapes(t *testing.T) {
 	}
 	assert.ElementsMatch(t, []string{"string:", "array:string", "array:object"}, shapes)
 
-	for _, field := range []string{"start_date", "renewal_date", "cancellation_date"} {
+	for _, field := range []string{"start_date", "renewal_date", "cancellation_date", "minimum_term_end"} {
 		var date struct {
 			AnyOf []struct {
 				Format string `json:"format"`
@@ -113,4 +113,38 @@ func TestSubscriptionInputAcceptsGetShapes(t *testing.T) {
 		}
 		assert.ElementsMatch(t, []string{"date", "date-time"}, formats, field)
 	}
+}
+
+// Every field a client can set must be documented as input. The Subscription
+// fields left out here are maintained by the server; the extra input fields are
+// accepted without being stored under that name.
+func TestSubscriptionInputCoversWritableFields(t *testing.T) {
+	var doc document
+	require.NoError(t, json.Unmarshal(Spec(), &doc))
+	input, ok := doc.Components.Schemas["SubscriptionInput"]
+	require.True(t, ok, "schema SubscriptionInput is missing")
+
+	serverManaged := map[string]bool{
+		"id": true, "category": true, "created_at": true, "updated_at": true,
+		"date_calculation_version": true,
+		"last_reminder_sent":       true, "last_reminder_renewal_date": true, "last_reminder_window": true,
+		"last_cancellation_reminder_sent": true, "last_cancellation_reminder_date": true, "last_cancellation_reminder_window": true,
+		"last_to_cancel_reminder_sent": true, "last_to_cancel_reminder_anchor": true,
+	}
+	inputOnly := map[string]bool{"autopay_known": true}
+
+	writable := []string{}
+	for _, field := range jsonFields(models.Subscription{}) {
+		if !serverManaged[field] {
+			writable = append(writable, field)
+		}
+	}
+	documented := []string{}
+	for field := range input.Properties {
+		if !inputOnly[field] {
+			documented = append(documented, field)
+		}
+	}
+	sort.Strings(documented)
+	assert.Equal(t, writable, documented)
 }

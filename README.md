@@ -362,7 +362,7 @@ Send the same renewal, cancellation and high-cost notifications to a self-hostab
 
 ### To Cancel reminders
 
-Mark a subscription **To cancel** and choose a reminder 3, 5 or 14 days before its deadline. The deadline is the renewal date minus any cancellation notice period. Active and Trial subscriptions are eligible; Paused subscriptions retain the choice but do not send. Marking a subscription Cancelled clears it.
+Mark a subscription **To cancel** and choose a reminder 3, 5 or 14 days before its deadline. The deadline is the renewal date minus any cancellation notice period; while a minimum term is running, it counts back from the end of the term instead. Active and Trial subscriptions are eligible; Paused subscriptions retain the choice but do not send. Marking a subscription Cancelled clears it.
 
 This choice works independently of regular renewal reminders and suppresses the regular renewal message for that subscription. A reminder is recorded only when at least one configured channel accepts it. Failed delivery is retried on the next daily check while the deadline is still upcoming. After partial delivery, channels that failed are not retried separately.
 
@@ -454,10 +454,17 @@ curl -H "X-API-Key: sk_your_api_key_here" https://your-domain.com/api/v1/subscri
 | GET | `/api/v1/subscriptions/:id` | Get subscription details |
 | PUT | `/api/v1/subscriptions/:id` | Update subscription |
 | DELETE | `/api/v1/subscriptions/:id` | Delete subscription |
+| POST | `/api/v1/subscriptions/:id/duplicate` | Duplicate a subscription (the copy's name gets " (Copy)" appended) |
+
+Create and update accept either a JSON object (`Content-Type: application/json`) or a form-encoded body, with the same field names. Set the category with `category_id`. Send `tags` as a comma-separated string such as `"streaming,family"`, or in JSON as a list of names (`["streaming", "family"]`) or the list of tag objects a GET returns. Tags are matched by name and any tag `id` is ignored. An empty value or list removes all tags, and leaving `tags` out (or `null`) keeps them. Dates take `YYYY-MM-DD` or the timestamp a GET returns. A subscription fetched with GET can therefore be sent back with PUT unchanged. JSON bodies are limited to 1 MB.
 
 The `autopay` field is nullable: `true` means payments are automatic, `false` means manual payment is required, and `null` means the payment mode has not been recorded.
 
 The `cancellation_notice_days` field holds the notice period (in days, 0-365) the provider requires before renewal; `0` means none. When set, renewal reminders count down to the cancel-by deadline (`renewal_date` minus the notice period) instead of the renewal date; once the deadline has passed, reminders fall back to the renewal date. Webhook reminders keep the `renewal_reminder` event name and carry `cancel_by_date` and `cancellation_notice_days` in the subscription payload.
+
+The `minimum_term_end` field holds the first date a contract with a minimum term (for example 24 months for a mobile plan or gym membership) can end; it is `null` when there is none, and an empty string clears it (in JSON, `null` leaves it unchanged like any other field). Until that day the cancel-by deadline is `minimum_term_end` minus the notice period, not the next renewal minus it, and from that day on the renewal date applies again. With a 30-day notice period, a monthly contract started on 2026-01-01 with a 24-month term (`minimum_term_end` = `2028-01-01`) must be cancelled by 2027-12-02.
+
+The optional `customer_number` and `contract_number` fields hold the provider's numbers that a call or a cancellation letter has to quote (up to 100 characters each). Both are searchable in the subscription list and included in the CSV and JSON exports and in backups.
 
 #### OpenAPI Specification
 
@@ -466,8 +473,6 @@ The `cancellation_notice_days` field holds the notice period (in days, 0-365) th
 | GET | `/api/v1/openapi.json` | OpenAPI 3 description of the API (no API key required) |
 
 The spec is served without authentication, so you can point a script, an API client or an AI agent at `https://your-domain.com/api/v1/openapi.json` to learn the endpoints and schemas. It describes the API only: every other endpoint still needs an API key, and keys can only be created by a signed-in user.
-
-Create and update accept either a JSON object (`Content-Type: application/json`) or a form-encoded body, with the same field names. Set the category with `category_id`. Send `tags` as a comma-separated string such as `"streaming,family"`, or in JSON as a list of names (`["streaming", "family"]`) or the list of tag objects a GET returns. Tags are matched by name and any tag `id` is ignored. An empty value or list removes all tags, and leaving `tags` out (or `null`) keeps them. Dates take `YYYY-MM-DD` or the timestamp a GET returns. A subscription fetched with GET can therefore be sent back with PUT unchanged. JSON bodies are limited to 1 MB.
 
 #### Statistics & Export
 

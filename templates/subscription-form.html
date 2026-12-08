@@ -182,6 +182,24 @@
                        class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-colors duration-150">
             </div>
 
+            <!-- Customer Number -->
+            <div>
+                <label for="customer_number" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{{t .Lang "form.customer_number"}}</label>
+                <input type="text" id="customer_number" name="customer_number" maxlength="100" autocomplete="off"
+                       value="{{if .Subscription}}{{.Subscription.CustomerNumber}}{{end}}"
+                       placeholder="{{t .Lang "form.customer_number_placeholder"}}"
+                       class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-colors duration-150">
+            </div>
+
+            <!-- Contract Number -->
+            <div>
+                <label for="contract_number" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{{t .Lang "form.contract_number"}}</label>
+                <input type="text" id="contract_number" name="contract_number" maxlength="100" autocomplete="off"
+                       value="{{if .Subscription}}{{.Subscription.ContractNumber}}{{end}}"
+                       placeholder="{{t .Lang "form.contract_number_placeholder"}}"
+                       class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-colors duration-150">
+            </div>
+
             <!-- URL -->
             <div class="md:col-span-2">
                 <label for="url" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{{t .Lang "form.url"}}</label>
@@ -241,6 +259,15 @@
                        value="{{if .Subscription}}{{.Subscription.CancellationNoticeDays}}{{else}}0{{end}}"
                        class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-colors duration-150">
                 <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{t .Lang "form.cancellation_notice_days_help"}}</p>
+            </div>
+
+            <!-- Minimum Term End -->
+            <div>
+                <label for="minimum_term_end" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{{t .Lang "form.minimum_term_end"}}</label>
+                <input type="date" id="minimum_term_end" name="minimum_term_end"
+                       value="{{if .Subscription}}{{if .Subscription.MinimumTermEnd}}{{.Subscription.MinimumTermEnd.Format "2006-01-02"}}{{end}}{{end}}"
+                       class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-colors duration-150">
+                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{t .Lang "form.minimum_term_end_help"}}</p>
             </div>
 
             <!-- Usage -->
@@ -323,7 +350,11 @@
                     {{with .Subscription.ToCancelDeadline}}
                     <div data-to-cancel-deadline class="text-xs text-gray-600 dark:text-gray-400">
                         <span class="font-medium text-gray-800 dark:text-gray-200">{{t $.Lang "subscriptions.cancel_by"}} {{.Format $df}}.</span>
-                        {{if $.Subscription.CancelByDate}}
+                        {{if and $.Subscription.CancelsAtTermEnd $.Subscription.CancelByDate}}
+                        {{printf (t $.Lang "form.to_cancel_deadline_term_notice") $.Subscription.CancellationNoticeDays ($.Subscription.MinimumTermEnd.Format $df)}}
+                        {{else if $.Subscription.CancelsAtTermEnd}}
+                        {{t $.Lang "form.to_cancel_deadline_term"}}
+                        {{else if $.Subscription.CancelByDate}}
                         {{printf (t $.Lang "form.to_cancel_deadline_notice") $.Subscription.CancellationNoticeDays ($.Subscription.RenewalDate.Format $df)}}
                         {{else}}
                         {{t $.Lang "form.to_cancel_deadline_renewal"}}

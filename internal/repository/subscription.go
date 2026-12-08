@@ -85,16 +85,17 @@ func (r *SubscriptionRepository) Create(subscription *models.Subscription) (*mod
 				result := tx.Exec(`
 					INSERT INTO subscriptions (
 						name, label, cost, schedule, schedule_interval, share_count, status, category_id, category, original_currency,
-						payment_method, autopay, account, start_date, renewal_date,
-						cancellation_date, cancellation_notice_days, url, icon_url, notes, usage, reminder_enabled,
+						payment_method, autopay, account, customer_number, contract_number, start_date, renewal_date,
+						cancellation_date, minimum_term_end, cancellation_notice_days, url, icon_url, notes, usage, reminder_enabled,
 						to_cancel, to_cancel_reminder_days, last_to_cancel_reminder_sent, last_to_cancel_reminder_anchor,
 						date_calculation_version, created_at, updated_at
-					) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+					) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 					subscription.Name, subscription.Label, subscription.Cost, subscription.Schedule, subscription.ScheduleInterval, subscription.ShareCount,
 					subscription.Status, categoryColumnValue(subscription.CategoryID), categoryName, subscription.OriginalCurrency,
 					subscription.PaymentMethod, subscription.Autopay, subscription.Account,
+					subscription.CustomerNumber, subscription.ContractNumber,
 					subscription.StartDate, subscription.RenewalDate,
-					subscription.CancellationDate, models.ClampCancellationNoticeDays(subscription.CancellationNoticeDays), subscription.URL, subscription.IconURL,
+					subscription.CancellationDate, subscription.MinimumTermEnd, models.ClampCancellationNoticeDays(subscription.CancellationNoticeDays), subscription.URL, subscription.IconURL,
 					subscription.Notes, subscription.Usage, subscription.ReminderEnabled,
 					subscription.ToCancel, subscription.ToCancelReminderDays, subscription.LastToCancelReminderSent, subscription.LastToCancelReminderAnchor,
 					subscription.DateCalculationVersion,
@@ -232,6 +233,8 @@ func (r *SubscriptionRepository) Update(id uint, subscription *models.Subscripti
 	existing.PaymentMethod = subscription.PaymentMethod
 	existing.Autopay = subscription.Autopay
 	existing.Account = subscription.Account
+	existing.CustomerNumber = subscription.CustomerNumber
+	existing.ContractNumber = subscription.ContractNumber
 	existing.StartDate = subscription.StartDate
 	existing.LastReminderSent = subscription.LastReminderSent
 	existing.LastReminderRenewalDate = subscription.LastReminderRenewalDate
@@ -241,6 +244,7 @@ func (r *SubscriptionRepository) Update(id uint, subscription *models.Subscripti
 	existing.LastCancellationReminderWindow = subscription.LastCancellationReminderWindow
 	existing.RenewalDate = subscription.RenewalDate
 	existing.CancellationDate = subscription.CancellationDate
+	existing.MinimumTermEnd = subscription.MinimumTermEnd
 	existing.CancellationNoticeDays = subscription.CancellationNoticeDays
 	existing.URL = subscription.URL
 	existing.IconURL = subscription.IconURL
@@ -277,9 +281,12 @@ func (r *SubscriptionRepository) Update(id uint, subscription *models.Subscripti
 				"payment_method":                    existing.PaymentMethod,
 				"autopay":                           existing.Autopay,
 				"account":                           existing.Account,
+				"customer_number":                   existing.CustomerNumber,
+				"contract_number":                   existing.ContractNumber,
 				"start_date":                        existing.StartDate,
 				"renewal_date":                      existing.RenewalDate,
 				"cancellation_date":                 existing.CancellationDate,
+				"minimum_term_end":                  existing.MinimumTermEnd,
 				"cancellation_notice_days":          models.ClampCancellationNoticeDays(existing.CancellationNoticeDays),
 				"url":                               existing.URL,
 				"icon_url":                          existing.IconURL,
@@ -352,11 +359,11 @@ func toCancelReminderChanged(before, after *models.Subscription) bool {
 // MarkRenewalReminderSent records a delivered renewal reminder.
 func (r *SubscriptionRepository) MarkRenewalReminderSent(sub *models.Subscription, window int, sentAt time.Time) (bool, error) {
 	result := r.db.Model(&models.Subscription{}).
-		Where("id = ? AND status = ? AND reminder_enabled = ? AND to_cancel = ? AND cancellation_notice_days = ? AND julianday(renewal_date) IS julianday(?)",
-			sub.ID, "Active", true, false, sub.CancellationNoticeDays, sub.RenewalDate).
+		Where("id = ? AND status = ? AND reminder_enabled = ? AND to_cancel = ? AND cancellation_notice_days = ? AND julianday(renewal_date) IS julianday(?) AND julianday(minimum_term_end) IS julianday(?)",
+			sub.ID, "Active", true, false, sub.CancellationNoticeDays, sub.RenewalDate, sub.MinimumTermEnd).
 		UpdateColumns(map[string]interface{}{
 			"last_reminder_sent":         sentAt,
-			"last_reminder_renewal_date": sub.RenewalDate,
+			"last_reminder_renewal_date": sub.ReminderCycleDate(),
 			"last_reminder_window":       window,
 		})
 	return result.RowsAffected > 0, result.Error
@@ -378,8 +385,8 @@ func (r *SubscriptionRepository) MarkCancellationReminderSent(sub *models.Subscr
 // MarkToCancelReminderSent records a delivered to-cancel reminder for deadline.
 func (r *SubscriptionRepository) MarkToCancelReminderSent(sub *models.Subscription, deadline, sentAt time.Time) (bool, error) {
 	result := r.db.Model(&models.Subscription{}).
-		Where("id = ? AND to_cancel = ? AND status IN (?, ?) AND to_cancel_reminder_days = ? AND cancellation_notice_days = ? AND julianday(renewal_date) IS julianday(?)",
-			sub.ID, true, "Active", "Trial", sub.ToCancelReminderDays, sub.CancellationNoticeDays, sub.RenewalDate).
+		Where("id = ? AND to_cancel = ? AND status IN (?, ?) AND to_cancel_reminder_days = ? AND cancellation_notice_days = ? AND julianday(renewal_date) IS julianday(?) AND julianday(minimum_term_end) IS julianday(?)",
+			sub.ID, true, "Active", "Trial", sub.ToCancelReminderDays, sub.CancellationNoticeDays, sub.RenewalDate, sub.MinimumTermEnd).
 		UpdateColumns(map[string]interface{}{
 			"last_to_cancel_reminder_sent":   sentAt,
 			"last_to_cancel_reminder_anchor": deadline,

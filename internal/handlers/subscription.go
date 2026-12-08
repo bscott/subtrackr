@@ -18,6 +18,7 @@ import (
 	"subtrackr/internal/sortorder"
 	"subtrackr/internal/version"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 )
@@ -301,6 +302,63 @@ func parseCancellationNoticeDays(s string) int {
 }
 
 const invalidToCancelReminderDaysMessage = "To-cancel reminder days must be 3, 5, or 14."
+
+// parseReferenceNumber trims a posted customer or contract number and reports
+// an error message when it is longer than the model allows.
+func parseReferenceNumber(label, val string) (string, string) {
+	val = strings.TrimSpace(val)
+	if utf8.RuneCountInString(val) > models.MaxReferenceNumberLength {
+		return "", fmt.Sprintf("%s must be at most %d characters.", label, models.MaxReferenceNumberLength)
+	}
+	return val, ""
+}
+
+// truncateReferenceNumber trims a restored customer or contract number and cuts
+// it to the length the form accepts.
+func truncateReferenceNumber(val string) string {
+	val = strings.TrimSpace(val)
+	if runes := []rune(val); len(runes) > models.MaxReferenceNumberLength {
+		val = string(runes[:models.MaxReferenceNumberLength])
+	}
+	return val
+}
+
+const (
+	invalidMinimumTermEndMessage     = "Minimum term end must be a date (YYYY-MM-DD)."
+	minimumTermEndBeforeStartMessage = "Minimum term end must be after the start date."
+)
+
+// parseMinimumTermEnd parses a posted minimum term end, which may be empty to
+// clear it. Unlike the other dates, an unreadable value is rejected rather than
+// cleared, because it changes the cancel-by deadline.
+func parseMinimumTermEnd(val string) (*time.Time, string) {
+	val = strings.TrimSpace(val)
+	if val == "" {
+		return nil, ""
+	}
+	d := parseDatePtr(val)
+	if d == nil {
+		return nil, invalidMinimumTermEndMessage
+	}
+	return d, ""
+}
+
+// sameDate reports whether two optional dates are both unset or the same instant.
+func sameDate(a, b *time.Time) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return a.Equal(*b)
+}
+
+// validateMinimumTerm reports an error message when the minimum term would end
+// on or before the subscription started.
+func validateMinimumTerm(sub *models.Subscription) string {
+	if sub.MinimumTermEnd != nil && sub.StartDate != nil && !sub.MinimumTermEnd.After(*sub.StartDate) {
+		return minimumTermEndBeforeStartMessage
+	}
+	return ""
+}
 
 // parseToCancelReminderDays reads the posted lead time, reporting whether it is
 // supported. Empty means the default.
@@ -641,8 +699,14 @@ func (h *SubscriptionHandler) generateICalContent(forSubscription bool) (string,
 				icalContent += fmt.Sprintf("DTSTAMP:%s\r\n", dtStamp)
 				icalContent += fmt.Sprintf("DTSTART;VALUE=DATE:%s\r\n", cancelStart)
 				icalContent += fmt.Sprintf("DTEND;VALUE=DATE:%s\r\n", cancelEnd)
-				cancelDescription := fmt.Sprintf("Last day to cancel %s before it renews on %s (%d days notice required).",
-					sub.Name, sub.RenewalDate.Format("2006-01-02"), sub.CancellationNoticeDays)
+				var cancelDescription string
+				if sub.CancelsAtTermEnd() {
+					cancelDescription = fmt.Sprintf("Last day to cancel %s before its minimum term ends on %s (%d days notice required).",
+						sub.Name, sub.CancellationEffectiveDate().Format("2006-01-02"), sub.CancellationNoticeDays)
+				} else {
+					cancelDescription = fmt.Sprintf("Last day to cancel %s before it renews on %s (%d days notice required).",
+						sub.Name, sub.RenewalDate.Format("2006-01-02"), sub.CancellationNoticeDays)
+				}
 				if sub.URL != "" {
 					cancelDescription += fmt.Sprintf("\nURL: %s", sub.URL)
 				}
@@ -869,6 +933,15 @@ func (h *SubscriptionHandler) CreateSubscription(c *gin.Context) {
 	}
 	subscription.PaymentMethod = c.PostForm("payment_method")
 	subscription.Account = c.PostForm("account")
+	var msg string
+	if subscription.CustomerNumber, msg = parseReferenceNumber("Customer number", c.PostForm("customer_number")); msg != "" {
+		respondSubscriptionFormError(c, msg)
+		return
+	}
+	if subscription.ContractNumber, msg = parseReferenceNumber("Contract number", c.PostForm("contract_number")); msg != "" {
+		respondSubscriptionFormError(c, msg)
+		return
+	}
 	subscription.URL = c.PostForm("url")
 	subscription.IconURL = c.PostForm("icon_url")
 	subscription.Notes = c.PostForm("notes")
@@ -896,6 +969,14 @@ func (h *SubscriptionHandler) CreateSubscription(c *gin.Context) {
 	subscription.RenewalDate = parseDatePtr(c.PostForm("renewal_date"))
 	subscription.CancellationDate = parseDatePtr(c.PostForm("cancellation_date"))
 	subscription.CancellationNoticeDays = parseCancellationNoticeDays(c.PostForm("cancellation_notice_days"))
+	if subscription.MinimumTermEnd, msg = parseMinimumTermEnd(c.PostForm("minimum_term_end")); msg != "" {
+		respondSubscriptionFormError(c, msg)
+		return
+	}
+	if msg = validateMinimumTerm(&subscription); msg != "" {
+		respondSubscriptionFormError(c, msg)
+		return
+	}
 
 	if toCancel, posted := lastPostedBool(c, "to_cancel"); posted {
 		subscription.ToCancel = toCancel
@@ -1019,6 +1100,8 @@ func (h *SubscriptionHandler) UpdateSubscription(c *gin.Context) {
 
 	wasHighCost := h.isHighCostWithCurrency(existing)
 
+	termBefore, startBefore := existing.MinimumTermEnd, existing.StartDate
+
 	// Merge form data: only update fields that were actually submitted
 	if val, ok := c.GetPostForm("name"); ok {
 		existing.Name = val
@@ -1055,6 +1138,22 @@ func (h *SubscriptionHandler) UpdateSubscription(c *gin.Context) {
 	}
 	if val, ok := c.GetPostForm("account"); ok {
 		existing.Account = val
+	}
+	if val, ok := c.GetPostForm("customer_number"); ok {
+		parsed, msg := parseReferenceNumber("Customer number", val)
+		if msg != "" {
+			respondSubscriptionFormError(c, msg)
+			return
+		}
+		existing.CustomerNumber = parsed
+	}
+	if val, ok := c.GetPostForm("contract_number"); ok {
+		parsed, msg := parseReferenceNumber("Contract number", val)
+		if msg != "" {
+			respondSubscriptionFormError(c, msg)
+			return
+		}
+		existing.ContractNumber = parsed
 	}
 
 	// Track URL changes for logo refresh
@@ -1107,6 +1206,22 @@ func (h *SubscriptionHandler) UpdateSubscription(c *gin.Context) {
 			existing.LastReminderSent = nil
 			existing.LastReminderRenewalDate = nil
 			existing.LastReminderWindow = -1
+		}
+	}
+	if val, ok := c.GetPostForm("minimum_term_end"); ok {
+		parsed, msg := parseMinimumTermEnd(val)
+		if msg != "" {
+			respondSubscriptionFormError(c, msg)
+			return
+		}
+		existing.MinimumTermEnd = parsed
+	}
+	// Only a change to either date is checked: the edit form always posts both,
+	// and a restored subscription with an odd term must stay editable otherwise.
+	if !sameDate(termBefore, existing.MinimumTermEnd) || !sameDate(startBefore, existing.StartDate) {
+		if msg := validateMinimumTerm(existing); msg != "" {
+			respondSubscriptionFormError(c, msg)
+			return
 		}
 	}
 	if toCancel, posted := lastPostedBool(c, "to_cancel"); posted {
@@ -1266,7 +1381,7 @@ func (h *SubscriptionHandler) ExportCSV(c *gin.Context) {
 	defer writer.Flush()
 
 	// Write CSV header
-	header := []string{"ID", "Name", "Category", "Cost", "Currency", "Schedule", "Schedule Interval", "Status", "Payment Method", "Autopay", "Account", "Start Date", "Renewal Date", "Cancellation Date", "Cancellation Notice Days", "URL", "Notes", "Usage", "Created At", "To Cancel", "To Cancel Reminder Days"}
+	header := []string{"ID", "Name", "Category", "Cost", "Currency", "Schedule", "Schedule Interval", "Status", "Payment Method", "Autopay", "Account", "Start Date", "Renewal Date", "Cancellation Date", "Cancellation Notice Days", "URL", "Notes", "Usage", "Created At", "To Cancel", "To Cancel Reminder Days", "Customer Number", "Contract Number", "Minimum Term End"}
 	writer.Write(header)
 
 	// Write subscription data
@@ -1305,6 +1420,9 @@ func (h *SubscriptionHandler) ExportCSV(c *gin.Context) {
 			sub.CreatedAt.Format("2006-01-02 15:04:05"),
 			strconv.FormatBool(sub.ToCancel),
 			strconv.Itoa(sub.ToCancelReminderDays),
+			sub.CustomerNumber,
+			sub.ContractNumber,
+			formatDate(sub.MinimumTermEnd),
 		}
 		writer.Write(record)
 	}
@@ -1444,6 +1562,10 @@ func (h *SubscriptionHandler) RestoreData(c *gin.Context) {
 		for i, tag := range sub.Tags {
 			tagNames[i] = tag.Name
 		}
+
+		// The form and API limit these; a hand-edited backup is held to the same.
+		sub.CustomerNumber = truncateReferenceNumber(sub.CustomerNumber)
+		sub.ContractNumber = truncateReferenceNumber(sub.ContractNumber)
 
 		sub.ID = 0
 		sub.Category = models.Category{}

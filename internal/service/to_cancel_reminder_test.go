@@ -547,6 +547,7 @@ func toCancelMessageSubscription() *models.Subscription {
 		RenewalDate: &renewal, CancellationNoticeDays: 7, ToCancel: true, ToCancelReminderDays: 14,
 		URL: "https://me:hunter2@example.com/account?token=s3cret#frag", Notes: "private-note", Account: "private-account",
 		PaymentMethod: "private-card", Category: models.Category{Name: "Video"},
+		CustomerNumber: "private-customer", ContractNumber: "private-contract",
 	}
 }
 
@@ -634,7 +635,7 @@ func TestToCancel_AllSixChannels(t *testing.T) {
 
 func assertNoSecrets(t *testing.T, text string) {
 	t.Helper()
-	for _, secret := range []string{"hunter2", "s3cret", "frag", "private-note", "private-account", "private-card", "bot-secret"} {
+	for _, secret := range []string{"hunter2", "s3cret", "frag", "private-note", "private-account", "private-card", "private-customer", "private-contract", "bot-secret"} {
 		assert.NotContains(t, text, secret)
 	}
 }

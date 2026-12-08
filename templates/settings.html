@@ -1353,6 +1353,11 @@
                                         <td class="px-4 py-2 text-sm font-mono text-gray-900 dark:text-gray-100">/api/v1/subscriptions/:id</td>
                                         <td class="px-4 py-2 text-sm text-gray-600 dark:text-gray-300">{{t .Lang "api_docs.desc_delete"}}</td>
                                     </tr>
+                                    <tr>
+                                        <td class="px-4 py-2 text-sm"><span class="px-2 py-1 bg-green-100 dark:bg-green-900 text-green-700 dark:text-green-300 rounded text-xs font-medium">POST</span></td>
+                                        <td class="px-4 py-2 text-sm font-mono text-gray-900 dark:text-gray-100">/api/v1/subscriptions/:id/duplicate</td>
+                                        <td class="px-4 py-2 text-sm text-gray-600 dark:text-gray-300">{{t .Lang "api_docs.desc_duplicate"}}</td>
+                                    </tr>
                                 </tbody>
                             </table>
                         </div>
@@ -1515,10 +1520,14 @@
                                 <h5 class="text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">{{t .Lang "api_docs.response"}}</h5>
                                 <div class="bg-gray-50 dark:bg-gray-700/50 rounded-lg p-3 font-mono text-xs transition-colors duration-200">
 <pre>{
-  "total_count": 15,
-  "active_count": 12,
-  "total_cost": 245.67,
-  "categories": {
+  "total_monthly_spend": 164.98,
+  "total_annual_spend": 1979.76,
+  "active_subscriptions": 12,
+  "cancelled_subscriptions": 3,
+  "total_saved": 239.88,
+  "monthly_saved": 19.99,
+  "upcoming_renewals": 2,
+  "category_spending": {
     "Entertainment": 45.99,
     "Productivity": 89.00,
     "Storage": 29.99
