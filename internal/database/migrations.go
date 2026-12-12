@@ -84,6 +84,7 @@ func runMigrations(db *gorm.DB) error {
 		migrateReminderWindows,
 		migrateCancellationNoticeDays,
 		migrateToCancel,
+		migrateContractDetails,
 	}
 
 	for _, migration := range migrations {
@@ -721,6 +722,26 @@ func migrateToCancel(db *gorm.DB) error {
 		return nil // A new database gets these columns from AutoMigrate.
 	}
 	for _, field := range []string{"ToCancel", "ToCancelReminderDays", "LastToCancelReminderSent", "LastToCancelReminderAnchor"} {
+		if db.Migrator().HasColumn(&models.Subscription{}, field) {
+			continue
+		}
+		log.Printf("Running migration: Adding %s field...", field)
+		if err := db.Migrator().AddColumn(&models.Subscription{}, field); err != nil {
+			return fmt.Errorf("failed to add %s column: %w", field, err)
+		}
+	}
+	return nil
+}
+
+// migrateContractDetails adds the customer and contract numbers (#170) and the
+// minimum term end (#171). All three are optional and empty on existing rows, so
+// nothing changes for them. As in migrateToCancel, GORM adds the columns itself
+// and a failure stops startup, because the queries need them.
+func migrateContractDetails(db *gorm.DB) error {
+	if !db.Migrator().HasTable(&models.Subscription{}) {
+		return nil // A new database gets these columns from AutoMigrate.
+	}
+	for _, field := range []string{"CustomerNumber", "ContractNumber", "MinimumTermEnd"} {
 		if db.Migrator().HasColumn(&models.Subscription{}, field) {
 			continue
 		}

@@ -47,6 +47,7 @@ type WebhookSubscription struct {
 	CancellationDate       string  `json:"cancellation_date,omitempty"`
 	CancellationNoticeDays int     `json:"cancellation_notice_days,omitempty"`
 	CancelByDate           string  `json:"cancel_by_date,omitempty"`
+	MinimumTermEnd         string  `json:"minimum_term_end,omitempty"`
 	ToCancel               bool    `json:"to_cancel,omitempty"`
 	ToCancelReminderDays   int     `json:"to_cancel_reminder_days,omitempty"`
 }
@@ -76,6 +77,9 @@ func subscriptionToWebhook(sub *models.Subscription, settings *SettingsService) 
 		ws.CancellationDate = sub.CancellationDate.Format(dateFormat)
 	}
 	ws.CancellationNoticeDays = sub.CancellationNoticeDays
+	if sub.MinimumTermEnd != nil {
+		ws.MinimumTermEnd = sub.MinimumTermEnd.Format(dateFormat)
+	}
 	if cancelBy := sub.CancelByDate(); cancelBy != nil {
 		ws.CancelByDate = cancelBy.Format(dateFormat)
 	}

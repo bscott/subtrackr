@@ -89,6 +89,9 @@ func (s *SubscriptionService) Duplicate(id uint) (*models.Subscription, []string
 	dup.ID = 0
 	dup.Name = original.Name + " (Copy)"
 	dup.Tags = nil
+	// A contract number names a single contract, so the copy starts without one.
+	// The customer number usually covers every contract with the provider and stays.
+	dup.ContractNumber = ""
 	dup.LastReminderSent = nil
 	dup.LastReminderRenewalDate = nil
 	dup.LastReminderWindow = -1
@@ -286,12 +289,14 @@ func (s *SubscriptionService) GetSubscriptionsNeedingReminders(windows []int) (m
 			continue
 		}
 
-		// Skip if a reminder has already been fired for this exact renewal date and either:
+		// Skip if a reminder has already been fired for this renewal cycle (the renewal date, or the
+		// minimum term end while a term deadline is upcoming; see ReminderCycleDate) and either:
 		//   a) we don't know which window (legacy state where LastReminderWindow == -1) — preserve
 		//      the historical "one reminder per renewal date" behavior, OR
 		//   b) the same-or-smaller window has already been fired (multi-window state).
-		sameRenewal := sub.LastReminderRenewalDate != nil &&
-			sub.LastReminderRenewalDate.Equal(*sub.RenewalDate)
+		cycle := sub.ReminderCycleDate()
+		sameRenewal := sub.LastReminderRenewalDate != nil && cycle != nil &&
+			sub.LastReminderRenewalDate.Equal(*cycle)
 		if sameRenewal && sub.LastReminderSent != nil {
 			if sub.LastReminderWindow < 0 || sub.LastReminderWindow <= matched {
 				continue

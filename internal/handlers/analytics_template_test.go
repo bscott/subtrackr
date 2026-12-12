@@ -18,6 +18,7 @@ func renderAnalyticsTemplate(t *testing.T, stats *models.Stats) string {
 	t.Helper()
 
 	tmpl, err := template.New("analytics.html").Funcs(template.FuncMap{
+		"loginOff":     func() bool { return false },
 		"t":            func(_ interface{}, key string) string { return key },
 		"mul":          func(a, b float64) float64 { return a * b },
 		"formatAmount": service.FormatAmount,
@@ -27,7 +28,7 @@ func renderAnalyticsTemplate(t *testing.T, stats *models.Stats) string {
 			}
 			return a / b
 		},
-	}).ParseFiles(filepath.Join("..", "..", "templates", "analytics.html"))
+	}).ParseFiles(filepath.Join("..", "..", "templates", "analytics.html"), filepath.Join("..", "..", "templates", "auth-warning.html"))
 	require.NoError(t, err)
 
 	var output bytes.Buffer
@@ -45,6 +46,7 @@ func renderDashboardTemplate(t *testing.T, stats *models.Stats) string {
 	t.Helper()
 
 	tmpl, err := template.New("dashboard.html").Funcs(template.FuncMap{
+		"loginOff":     func() bool { return false },
 		"t":            func(_ interface{}, key string) string { return key },
 		"mul":          func(a, b float64) float64 { return a * b },
 		"formatAmount": service.FormatAmount,
@@ -56,7 +58,7 @@ func renderDashboardTemplate(t *testing.T, stats *models.Stats) string {
 		},
 		"statusLabel":   func(_ interface{}, status string) string { return status },
 		"scheduleLabel": func(_ interface{}, schedule string, _ int) string { return schedule },
-	}).ParseFiles(filepath.Join("..", "..", "templates", "dashboard.html"))
+	}).ParseFiles(filepath.Join("..", "..", "templates", "dashboard.html"), filepath.Join("..", "..", "templates", "auth-warning.html"))
 	require.NoError(t, err)
 
 	var output bytes.Buffer
@@ -196,13 +198,14 @@ func TestAggregateTemplates_UseCurrencyDecimals(t *testing.T) {
 
 func TestDashboardTemplate_UsesSubscriptionCurrencyDecimals(t *testing.T) {
 	tmpl, err := template.New("dashboard.html").Funcs(template.FuncMap{
+		"loginOff":      func() bool { return false },
 		"t":             func(_ interface{}, key string) string { return key },
 		"mul":           func(a, b float64) float64 { return a * b },
 		"formatAmount":  service.FormatAmount,
 		"div":           func(a, b float64) float64 { return a / b },
 		"statusLabel":   func(_ interface{}, status string) string { return status },
 		"scheduleLabel": func(_ interface{}, schedule string, _ int) string { return schedule },
-	}).ParseFiles(filepath.Join("..", "..", "templates", "dashboard.html"))
+	}).ParseFiles(filepath.Join("..", "..", "templates", "dashboard.html"), filepath.Join("..", "..", "templates", "auth-warning.html"))
 	require.NoError(t, err)
 
 	var output bytes.Buffer

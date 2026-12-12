@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -184,7 +185,7 @@ func TestUpdateSubscription_ToCancelFields(t *testing.T) {
 	assert.False(t, stored.ToCancel, "reactivating does not restore it")
 }
 
-func TestExportCSV_ToCancelColumnsAreTrailing(t *testing.T) {
+func TestExportCSV_ToCancelColumnsFollowCreatedAt(t *testing.T) {
 	router, _ := newToCancelRouter(t)
 	createViaForm(t, router, "to_cancel=true&to_cancel_reminder_days=14")
 	createViaForm(t, router, "")
@@ -197,12 +198,13 @@ func TestExportCSV_ToCancelColumnsAreTrailing(t *testing.T) {
 	require.Len(t, records, 3)
 
 	header := records[0]
-	assert.Equal(t, "Created At", header[len(header)-3], "existing columns keep their positions")
-	assert.Equal(t, []string{"To Cancel", "To Cancel Reminder Days"}, header[len(header)-2:])
+	created := slices.Index(header, "Created At")
+	require.GreaterOrEqual(t, created, 0)
+	assert.Equal(t, []string{"To Cancel", "To Cancel Reminder Days"}, header[created+1:created+3], "the to-cancel columns follow the original ones")
 	values := map[string]bool{}
 	for _, record := range records[1:] {
 		require.Len(t, record, len(header))
-		values[strings.Join(record[len(record)-2:], "/")] = true
+		values[strings.Join(record[created+1:created+3], "/")] = true
 	}
 	assert.Equal(t, map[string]bool{"true/14": true, "false/3": true}, values)
 }

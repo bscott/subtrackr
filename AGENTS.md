@@ -7,26 +7,30 @@ SubTrackr is a self-hosted subscription management application built with Go and
 ## Architecture
 
 ### Tech Stack
-- **Backend**: Go 1.21+ with Gin web framework
+- **Backend**: Go 1.24 with the Gin web framework
 - **Database**: SQLite (GORM)
-- **Frontend**: HTMX + Tailwind CSS
+- **Frontend**: HTMX 4 (served locally) + Tailwind CSS; html/template with i18n strings in `web/locales/`
 - **Deployment**: Docker & Docker Compose
 
 ### Project Structure
 
 ```
-subtrackr-xyz/
+subtrackr/
 ├── cmd/
 │   ├── server/          # Main server entry point
-│   └── migrate-dates/   # Date migration utility
+│   ├── mcp/             # MCP server (stdio) for AI assistants
+│   └── migrate-dates/   # Opt-in switch of subscriptions to v2 date calculation (not in the Docker image)
 ├── internal/
+│   ├── apidocs/         # OpenAPI spec served at /api/v1/openapi.json
 │   ├── config/          # Configuration management
 │   ├── database/        # Database initialization and migrations
 │   ├── handlers/        # HTTP request handlers (Gin handlers)
+│   ├── i18n/            # Translation loading
 │   ├── middleware/      # HTTP middleware (auth, etc.)
 │   ├── models/          # Data models (GORM models)
 │   ├── repository/      # Data access layer
 │   ├── service/         # Business logic layer
+│   ├── sortorder/       # Subscription list sort options
 │   └── version/         # Version information
 ├── templates/           # HTML templates (HTMX)
 ├── web/static/          # Static assets (JS, CSS, images)
@@ -95,6 +99,7 @@ subtrackr-xyz/
 - `/api/v1/subscriptions` - Subscription CRUD
 - `/api/v1/stats` - Statistics
 - `/api/v1/export/*` - Data export
+- `/api/v1/openapi.json` - OpenAPI spec (no key needed); drift tests keep it in step with the routes and models
 
 ### Database Schema
 
@@ -147,7 +152,7 @@ subtrackr-xyz/
    - RESTful endpoints
    - JSON responses
 
-5. **Data Management**
+6. **Data Management**
    - CSV/JSON export
    - Backup functionality
    - Clear all data option
@@ -168,7 +173,7 @@ subtrackr-xyz/
 #### Testing
 - Unit tests in `*_test.go` files
 - E2E tests in `tests/` using Playwright
-- Test API endpoints with `test-api.sh`
+- API endpoints: handler tests in `internal/handlers/` and `tests/api-v1.spec.js`
 
 #### Database Migrations
 - Migrations in `internal/database/migrations.go`
@@ -183,38 +188,173 @@ subtrackr-xyz/
 
 ### Recent Changes
 
-#### v0.5.3 - Sort Persistence and PWA Support
-- Remember sorting preference (#85) - localStorage persistence
-- Fix Tab and PWA icon missing (#84) - favicon, apple-touch-icon, manifest.json
-- Input validation for sort parameters
-- PWA meta tags on all HTML templates
-
-#### v0.5.2 - Currency Improvements
-- Enhanced currency support and conversion display
-
-#### v0.5.1 - Dark Classic Theme and Calendar Fixes
-- Dark classic theme option
-- Calendar view improvements
-
-#### v0.5.0 - Optional Login Support
-- Optional authentication system
-- Beautiful theme options
+See the [GitHub releases](https://github.com/bscott/subtrackr/releases) and the "What's New" section of `README.md`.
 
 ### Release Workflow
 
-This project uses versioned branches for releases. See `CLAUDE.md` for the complete workflow.
+This project uses versioned branches for releases. Follow this workflow when working on new features or bug fixes.
 
-**Quick Reference:**
-1. Create versioned branch: `git checkout -b vX.Y.Z`
-2. Track work with beads: `bd create`, `bd update`, `bd close`
-3. Create draft release: `gh release create vX.Y.Z --draft`
-4. Run code review agent before committing
-5. Commit, push, create PR: `gh pr create`
-6. Comment on GitHub issues: `gh issue comment`
-7. Monitor PR CI: `gh run watch`
-8. Merge PR and pin the updated `main` SHA as `RELEASE_SHA`
-9. Verify the main Docker build for `--commit "$RELEASE_SHA"`
-10. Publish at the verified commit: `gh release edit vX.Y.Z --target "$RELEASE_SHA" --draft=false`
+#### 1. Create a Versioned Branch
+
+```bash
+# Check current version
+gh release list --limit 1
+
+# Create and checkout versioned branch
+git checkout -b v0.X.Y
+```
+
+#### 2. Track Work with Beads
+
+```bash
+# Create beads issues for work items
+bd create --title="Feature description (#GitHub-issue)" --type=feature --priority=2
+
+# Update status when starting work
+bd update <issue-id> --status=in_progress
+
+# Close when complete
+bd close <issue-id> --reason="Implemented in vX.Y.Z"
+```
+
+#### 3. Create Draft Release Before Committing
+
+```bash
+# Create draft release with release notes
+gh release create vX.Y.Z --draft --title "vX.Y.Z - Release Title" --notes "$(cat <<'EOF'
+## What's New
+
+### Feature Name (#issue)
+- Description of changes
+
+## Technical Changes
+- List of technical changes
+EOF
+)"
+```
+
+#### 4. Code Review
+
+Before committing, run the code review agent:
+- Check for code quality issues
+- Verify security concerns
+- Ensure best practices
+
+#### 5. Commit and Push
+
+```bash
+# Stage changes
+git add <files>
+
+# Commit with descriptive message
+git commit -m "vX.Y.Z - Release Title
+
+- Change 1
+- Change 2"
+
+# Push branch
+git push -u origin vX.Y.Z
+```
+
+#### 6. Create Pull Request
+
+```bash
+gh pr create --title "vX.Y.Z - Release Title" --body "$(cat <<'EOF'
+## Summary
+- Change summary
+
+## Test Plan
+- [ ] Test item 1
+- [ ] Test item 2
+
+Closes #issue1
+Closes #issue2
+EOF
+)"
+```
+
+#### 7. Comment on GitHub Issues
+
+```bash
+# Notify issue reporters
+gh issue comment <issue-number> --body "Fixed in PR #XX. Description of fix."
+```
+
+#### 8. Monitor CI and Merge
+
+```bash
+# Watch GitHub Actions
+gh run watch <run-id> --exit-status
+
+# Merge when CI passes
+gh pr merge <pr-number> --merge --delete-branch
+
+# Switch to main, fast-forward to the merge commit, and pin its SHA
+git checkout main
+git pull --ff-only
+RELEASE_SHA=$(git rev-parse HEAD)
+```
+
+Drop `--delete-branch` for pull requests from forks. The branch lives in the
+contributor's repository, so the delete fails for lack of permission — and when
+the PR's head branch is the fork's `main` (common for drive-by contributions),
+it is that fork's default branch, which GitHub refuses to delete outright.
+
+Merge **everything** destined for the release before pinning `$RELEASE_SHA`.
+`docker-publish.yml` sets `concurrency.cancel-in-progress`, keyed on the ref, so
+a later push to `main` cancels the build for an earlier one. Pinning first and
+then merging again leaves step 9 watching a cancelled run, which `gh run watch
+--exit-status` reports as a failure rather than as the no-op it is.
+
+#### 8b. Collecting several contributor PRs into one release
+
+When a release gathers external PRs rather than your own feature branch, merge
+their refs into the version branch instead of merging each PR on GitHub. This
+keeps one CI run and one Docker build to verify, and preserves the contributors'
+commits and authorship:
+
+```bash
+for n in <pr numbers>; do git fetch origin "pull/$n/head:pr-$n"; done
+git merge --no-ff -m "Merge PR #<n>: <title>" "pr-<n>"   # repeat per PR
+```
+
+Test the combined tree (`go build ./... && go vet ./... && go test ./...`)
+before opening the release PR. Because the contributor PRs are never merged
+through GitHub, they stay open: close each one with a comment pointing at the
+release PR, and put its `Closes #<n>` lines in the release PR body.
+
+#### 9. Verify Docker Build on Main
+
+Every merge to main triggers the Docker build workflow, which pushes `:main` and `:sha-*` images. Do NOT publish the release until the build for `$RELEASE_SHA` succeeds — it proves the exact commit that will be tagged produces a working image.
+
+```bash
+# Find and watch the build for the pinned release commit
+RUN_ID=$(gh run list --workflow=docker-publish.yml --commit "$RELEASE_SHA" --limit 1 --json databaseId --jq '.[0].databaseId')
+gh run watch "$RUN_ID" --exit-status
+```
+
+#### 10. Publish Release
+
+Only after the main-branch Docker build for `$RELEASE_SHA` has succeeded:
+
+```bash
+# Publish the draft and create its tag at the verified commit, not moving main
+gh release edit vX.Y.Z --target "$RELEASE_SHA" --draft=false
+
+# Verify the published tag resolves to the verified commit
+git fetch --tags origin
+test "$(git rev-parse 'vX.Y.Z^{commit}')" = "$RELEASE_SHA"
+gh release view vX.Y.Z
+```
+
+Publishing creates the version tag at `$RELEASE_SHA`, which triggers a second Docker build for the same source commit. It publishes the semver image tag without the leading `v` (for example, `:0.6.5`) and `:latest`.
+
+### Git Commit Guidelines
+
+- Do not include AI attribution in commit messages
+- Use conventional commit format
+- Keep messages clear and descriptive
+- Reference GitHub issue numbers where applicable
 
 ### Common Tasks
 
@@ -231,7 +371,7 @@ This project uses versioned branches for releases. See `CLAUDE.md` for the compl
 1. Update `Subscription.Schedule` validation in `internal/models/subscription.go`
 2. Update `AnnualCost()` and `MonthlyCost()` methods
 3. Update frontend templates to include new option
-4. Update date calculation logic if needed
+4. Update date calculation logic if needed. Renewal dates have two versions: v1 (default for every subscription) and v2 (month-end aware, `DateCalculationVersion = 2`). v2 is applied only through `cmd/migrate-dates`; keep both working.
 
 #### Adding a New Currency
 1. Add currency code to `SupportedCurrencies` in `internal/service/currency.go`
@@ -254,6 +394,7 @@ This project uses versioned branches for releases. See `CLAUDE.md` for the compl
 - `GIN_MODE` - Gin mode: debug/release (default: debug)
 - `FIXER_API_KEY` - Fixer.io API key for currency conversion (optional)
 - `FIXER_API_URL` - Alternative exchange-rate endpoint in Fixer's `latest` format (optional)
+- Tests only: `PUSHOVER_LIVE_TEST=1` with `PUSHOVER_USER_KEY`/`PUSHOVER_APP_TOKEN`, and `TELEGRAM_BOT_TOKEN`/`TELEGRAM_CHAT_ID`, run live notification tests
 
 ### Building and Running
 
@@ -276,9 +417,6 @@ go test ./...
 
 # Run E2E tests
 npm test
-
-# Test API
-./test-api.sh
 ```
 
 
@@ -307,6 +445,11 @@ npm test
 - NEVER stop before pushing - that leaves work stranded locally
 - NEVER say "ready to push when you are" - YOU must push
 - If push fails, resolve and retry until it succeeds
+
+### Beads files
+- `.beads/issues.jsonl` - Issue data (committed)
+- `.beads/interactions.jsonl` - Audit log (committed)
+- `.beads/beads.db` - Local cache (gitignored)
 
 <!-- BEGIN BEADS INTEGRATION -->
 ## Issue Tracking with bd (beads)
@@ -391,6 +534,6 @@ bd automatically syncs with git:
 - ❌ Do NOT use external issue trackers
 - ❌ Do NOT duplicate tracking systems
 
-For more details, see README.md and docs/QUICKSTART.md.
+For more details, see README.md.
 
 <!-- END BEADS INTEGRATION -->

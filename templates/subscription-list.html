@@ -70,7 +70,7 @@
         </thead>
         <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
             {{range .Subscriptions}}
-            <tr data-search-name="{{.Name}}" class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors duration-150">
+            <tr data-search-name="{{.Name}}" data-search-text="{{.Name}} {{.Label}} {{.CustomerNumber}} {{.ContractNumber}}" class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors duration-150">
                 <td class="px-6 py-4 whitespace-nowrap">
                     <div class="flex items-center">
                         {{if .IconURL}}
@@ -98,6 +98,13 @@
                             </div>
                             {{if .Label}}
                             <div class="text-xs text-gray-600 dark:text-gray-400 italic">{{.Label}}</div>
+                            {{end}}
+                            {{if or .CustomerNumber .ContractNumber}}
+                            <div data-reference-numbers class="text-xs text-gray-500 dark:text-gray-400">
+                                {{if .CustomerNumber}}<span>{{t $.Lang "subscriptions.customer_number_short"}} <span class="font-mono select-all">{{.CustomerNumber}}</span></span>{{end}}
+                                {{if and .CustomerNumber .ContractNumber}}<span aria-hidden="true">·</span>{{end}}
+                                {{if .ContractNumber}}<span>{{t $.Lang "subscriptions.contract_number_short"}} <span class="font-mono select-all">{{.ContractNumber}}</span></span>{{end}}
+                            </div>
                             {{end}}
                             {{if .URL}}
                             <a href="{{.URL}}" target="_blank" class="text-xs text-primary hover:text-primary/80 dark:text-primary-light">{{.URL}}</a>
@@ -149,17 +156,21 @@
                 <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
                     {{if .RenewalDate}}
                     {{fmtDate .RenewalDate $.GoDateFormat}}
+                    {{else}}
+                    <span class="text-gray-400 dark:text-gray-500">—</span>
+                    {{end}}
+                    {{/* A minimum term can set a cancel-by date without a renewal date. */}}
                     {{if and .CancelByDate (or (eq .Status "Active") (eq .Status "Trial"))}}
                     <div data-cancel-by class="text-xs text-amber-700 dark:text-amber-300">{{t $.Lang "subscriptions.cancel_by"}} {{fmtDate .CancelByDate $.GoDateFormat}}</div>
+                    {{end}}
+                    {{if and .MinimumTermActive (or (eq .Status "Active") (eq .Status "Trial"))}}
+                    <div data-minimum-term class="text-xs text-gray-500 dark:text-gray-400">{{printf (t $.Lang "subscriptions.minimum_term_until") (fmtDate .MinimumTermEnd $.GoDateFormat)}}</div>
                     {{end}}
                     {{if .ToCancelDeadlineMissed}}
                     <div data-to-cancel-missed class="whitespace-normal max-w-48 text-xs text-red-700 dark:text-red-300">{{t $.Lang "subscriptions.to_cancel_missed"}}</div>
                     {{end}}
-                    {{if and .ToCancel (eq .Status "Paused")}}
+                    {{if and .ToCancel (eq .Status "Paused") .ToCancelDeadline}}
                     <div data-to-cancel-paused class="whitespace-normal max-w-48 text-xs text-amber-700 dark:text-amber-300">{{t $.Lang "subscriptions.to_cancel_paused"}}</div>
-                    {{end}}
-                    {{else}}
-                    <span class="text-gray-400 dark:text-gray-500">—</span>
                     {{end}}
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">

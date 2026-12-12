@@ -12,7 +12,7 @@ type Subscription struct {
 	ID                             uint       `json:"id" gorm:"primaryKey"`
 	Name                           string     `json:"name" gorm:"not null" validate:"required"`
 	Label                          string     `json:"label" gorm:"size:120"` // Optional sub-label to distinguish multiple subs of the same service (e.g. domain name, family member)
-	Cost                           float64    `json:"cost" gorm:"not null" validate:"required,gt=0"`
+	Cost                           float64    `json:"cost" gorm:"not null" validate:"gte=0"`
 	OriginalCurrency               string     `json:"original_currency" gorm:"size:3;default:'USD'"`
 	Schedule                       string     `json:"schedule" gorm:"not null" validate:"required,oneof=Monthly Annual Weekly Daily Quarterly"`
 	Status                         string     `json:"status" gorm:"not null" validate:"required,oneof=Active Cancelled Paused Trial"`
@@ -22,9 +22,12 @@ type Subscription struct {
 	PaymentMethod                  string     `json:"payment_method" gorm:""`
 	Autopay                        *bool      `json:"autopay" gorm:""` // nil means the payment mode has not been recorded
 	Account                        string     `json:"account" gorm:""`
+	CustomerNumber                 string     `json:"customer_number" gorm:"size:100"` // The provider's number for the customer; one customer number often covers several contracts
+	ContractNumber                 string     `json:"contract_number" gorm:"size:100"` // The provider's number for this contract or policy
 	StartDate                      *time.Time `json:"start_date" gorm:""`
 	RenewalDate                    *time.Time `json:"renewal_date" gorm:""`
 	CancellationDate               *time.Time `json:"cancellation_date" gorm:""`
+	MinimumTermEnd                 *time.Time `json:"minimum_term_end" gorm:""` // First date the contract can end after its minimum term; until then cancel-by counts back from it
 	URL                            string     `json:"url" gorm:""`
 	IconURL                        string     `json:"icon_url" gorm:""` // URL to subscription icon/logo
 	Notes                          string     `json:"notes" gorm:""`
@@ -63,16 +66,67 @@ func (s Subscription) HasCancellationNotice() bool {
 	return s.CancellationNoticeDays > 0
 }
 
-// CancelByDate returns the last day the subscription can be cancelled before it
-// renews (renewal date minus the notice period), or nil when there is no renewal
-// date or no notice period. It must be derived from the current RenewalDate on
-// every call because AfterFind auto-rolls past renewal dates forward.
-func (s Subscription) CancelByDate() *time.Time {
-	if s.RenewalDate == nil || s.CancellationNoticeDays <= 0 {
+// MaxReferenceNumberLength is the longest customer or contract number accepted.
+const MaxReferenceNumberLength = 100
+
+// MinimumTermActiveAt reports whether the minimum term has not yet ended on
+// now's calendar day. The term end is the date the contract would first renew
+// after the term, so the term is over from that day on.
+func (s Subscription) MinimumTermActiveAt(now time.Time) bool {
+	return s.MinimumTermEnd != nil && calendarDaysUntil(*s.MinimumTermEnd, now) > 0
+}
+
+// MinimumTermActive reports whether the minimum term is still running today.
+func (s Subscription) MinimumTermActive() bool {
+	return s.MinimumTermActiveAt(time.Now())
+}
+
+// CancellationEffectiveDateAt returns the date a cancellation given at now would
+// take effect, which is also the date the contract next extends if it is not
+// cancelled: the end of the minimum term while that term is running, otherwise
+// the renewal date. A term end before the next renewal does not hold the
+// contract past it, so the later of the two applies.
+func (s Subscription) CancellationEffectiveDateAt(now time.Time) *time.Time {
+	if s.MinimumTermActiveAt(now) && (s.RenewalDate == nil || s.MinimumTermEnd.After(*s.RenewalDate)) {
+		return s.MinimumTermEnd
+	}
+	return s.RenewalDate
+}
+
+// CancelsAtTermEnd reports whether a cancellation given today would take
+// effect at the end of the minimum term rather than at a renewal, which is
+// what the wording around the cancel-by date has to say.
+func (s Subscription) CancelsAtTermEnd() bool {
+	effective := s.CancellationEffectiveDate()
+	return effective != nil && s.MinimumTermEnd != nil && s.MinimumTermActive() && effective.Equal(*s.MinimumTermEnd)
+}
+
+// CancellationEffectiveDate is CancellationEffectiveDateAt for the current time.
+func (s Subscription) CancellationEffectiveDate() *time.Time {
+	return s.CancellationEffectiveDateAt(time.Now())
+}
+
+// CancelByDateAt returns the last day the subscription can be cancelled before
+// it extends (CancellationEffectiveDateAt minus the notice period), or nil when
+// there is no such date or no notice period. While a minimum term is running the
+// deadline counts back from the term end, and stays there once missed: an
+// earlier cancellation would not take effect before the term ends. It must be
+// derived on every call because AfterFind auto-rolls past renewal dates forward.
+func (s Subscription) CancelByDateAt(now time.Time) *time.Time {
+	if s.CancellationNoticeDays <= 0 {
 		return nil
 	}
-	d := s.RenewalDate.AddDate(0, 0, -s.CancellationNoticeDays)
+	effective := s.CancellationEffectiveDateAt(now)
+	if effective == nil {
+		return nil
+	}
+	d := effective.AddDate(0, 0, -s.CancellationNoticeDays)
 	return &d
+}
+
+// CancelByDate is CancelByDateAt for the current time.
+func (s Subscription) CancelByDate() *time.Time {
+	return s.CancelByDateAt(time.Now())
 }
 
 // UpcomingCancelByDate returns CancelByDate() only while the deadline has not
@@ -94,6 +148,19 @@ func (s Subscription) UpcomingCancelByDate() *time.Time {
 func (s Subscription) ReminderAnchorDate() *time.Time {
 	if cancelBy := s.UpcomingCancelByDate(); cancelBy != nil {
 		return cancelBy
+	}
+	return s.RenewalDate
+}
+
+// ReminderCycleDate identifies the renewal a renewal reminder belongs to, for
+// deduplication: the date the upcoming cancel-by deadline protects against
+// while there is one, otherwise the renewal date. Without a minimum term both
+// are the renewal date. During a term it is the term end, which stays the same
+// while the renewal date rolls forward each cycle, so a deadline is reminded of
+// once and not again after every monthly renewal.
+func (s Subscription) ReminderCycleDate() *time.Time {
+	if s.UpcomingCancelByDate() != nil {
+		return s.CancellationEffectiveDate()
 	}
 	return s.RenewalDate
 }
@@ -137,14 +204,15 @@ func (s *Subscription) NormalizeToCancel() {
 }
 
 // ToCancelDeadline returns the date a to-cancel reminder counts down to: the
-// cancel-by date when a notice period is set, otherwise the renewal date. A
-// cancel-by date already in the past stays the deadline. It never falls back to
-// the renewal date, because cancelling by then would no longer avoid the charge.
+// cancel-by date when a notice period is set, otherwise the date a cancellation
+// takes effect (the renewal date, or the minimum term end while the term runs).
+// A cancel-by date already in the past stays the deadline. It never falls back
+// to the renewal date, because cancelling by then would no longer avoid the charge.
 func (s Subscription) ToCancelDeadline() *time.Time {
 	if cancelBy := s.CancelByDate(); cancelBy != nil {
 		return cancelBy
 	}
-	return s.RenewalDate
+	return s.CancellationEffectiveDate()
 }
 
 // ToCancelEligible reports whether the subscription is opted in, in a status
@@ -290,6 +358,19 @@ func (s *Subscription) BeforeCreate(tx *gorm.DB) error {
 		s.calculateNextRenewalDate()
 	}
 	return nil
+}
+
+// FillRenewalDateForPreview sets the renewal date an unsaved form would end up
+// with: an active subscription without one gets the next date from its
+// schedule, as on create, and a date that has passed moves to the next one, as
+// on load. It writes nothing to the database.
+func (s *Subscription) FillRenewalDateForPreview(now time.Time) {
+	if s.Status != "Active" {
+		return
+	}
+	if s.RenewalDate == nil || !s.RenewalDate.After(now) {
+		s.calculateNextRenewalDate()
+	}
 }
 
 // AfterFind hook to auto-update renewal date if it has passed (Issue #29)

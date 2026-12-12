@@ -1,0 +1,28 @@
+{{define "auth-warning"}}{{if loginOff}}
+<div id="auth-warning" data-auth-warning role="status"
+     class="border-b border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/30 text-amber-900 dark:text-amber-100 text-sm">
+    <div class="max-w-7xl mx-auto px-4 py-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"></path>
+        </svg>
+        <span class="flex-1 min-w-0">{{t .Lang "auth_warning.message"}}</span>
+        <a href="/settings#security" class="font-medium underline hover:no-underline">{{t .Lang "auth_warning.action"}}</a>
+        <button type="button" data-auth-warning-dismiss class="text-amber-800 dark:text-amber-200 hover:underline">{{t .Lang "auth_warning.dismiss"}}</button>
+    </div>
+</div>
+<script>
+(function () {
+    // Hiding lasts 30 days, so a deliberate choice to run without login on a
+    // private network is respected without the warning going away for good.
+    var key = 'subtrackr-auth-warning-hidden-until';
+    var banner = document.getElementById('auth-warning');
+    var until = 0;
+    try { until = Number(localStorage.getItem(key)) || 0; } catch (e) {}
+    if (until > Date.now()) { banner.remove(); return; }
+    banner.querySelector('[data-auth-warning-dismiss]').addEventListener('click', function () {
+        try { localStorage.setItem(key, String(Date.now() + 30 * 24 * 60 * 60 * 1000)); } catch (e) {}
+        banner.remove();
+    });
+})();
+</script>
+{{end}}{{end}}

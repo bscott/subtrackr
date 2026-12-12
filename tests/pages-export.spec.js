@@ -31,7 +31,8 @@ test('CSV export is a quoted attachment with one record per subscription', async
     const { header, records } = csvRecords(await response.text());
     expect(header).toEqual(['ID', 'Name', 'Category', 'Cost', 'Currency', 'Schedule', 'Schedule Interval', 'Status',
       'Payment Method', 'Autopay', 'Account', 'Start Date', 'Renewal Date', 'Cancellation Date',
-      'Cancellation Notice Days', 'URL', 'Notes', 'Usage', 'Created At', 'To Cancel', 'To Cancel Reminder Days']);
+      'Cancellation Notice Days', 'URL', 'Notes', 'Usage', 'Created At', 'To Cancel', 'To Cancel Reminder Days',
+      'Customer Number', 'Contract Number', 'Minimum Term End']);
     for (const record of records) expect(Object.keys(record)).toHaveLength(header.length);
 
     const row = records.find(r => r.ID === String(quarterly.id));

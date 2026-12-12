@@ -107,6 +107,7 @@
                 </div>
             </div>
         </header>
+        {{template "auth-warning" .}}
 
         <!-- Mobile Menu Overlay -->
         <div id="mobile-menu" class="hidden fixed inset-0 z-50 md:hidden">
@@ -977,7 +978,7 @@
             </div>
 
             <!-- Security Settings -->
-            <div class="border-t border-gray-200 dark:border-gray-700 pt-8">
+            <div id="security" class="border-t border-gray-200 dark:border-gray-700 pt-8 scroll-mt-20">
                 <h3 class="text-base font-medium text-gray-900 dark:text-white mb-4">{{t .Lang "settings.security"}}</h3>
                 <p class="text-sm text-gray-600 dark:text-gray-300 mb-4">{{t .Lang "settings.security_description"}}</p>
 
@@ -1288,7 +1289,11 @@
 <div id="api-docs" class="mt-6">
     <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm transition-colors duration-200">
         <div class="p-6">
-            <h2 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">{{t .Lang "api_docs.title"}}</h2>
+            <h2 class="text-lg font-semibold text-gray-900 dark:text-white mb-2">{{t .Lang "api_docs.title"}}</h2>
+            <p class="text-sm text-gray-600 dark:text-gray-300 mb-4">
+                {{t .Lang "api_docs.openapi_intro"}}
+                <a href="/api/v1/openapi.json" target="_blank" rel="noopener" class="font-mono text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 underline">/api/v1/openapi.json</a>
+            </p>
             
             <div class="space-y-6">
                 <!-- Authentication -->
@@ -1348,6 +1353,11 @@
                                         <td class="px-4 py-2 text-sm"><span class="px-2 py-1 bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300 rounded text-xs font-medium">DELETE</span></td>
                                         <td class="px-4 py-2 text-sm font-mono text-gray-900 dark:text-gray-100">/api/v1/subscriptions/:id</td>
                                         <td class="px-4 py-2 text-sm text-gray-600 dark:text-gray-300">{{t .Lang "api_docs.desc_delete"}}</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="px-4 py-2 text-sm"><span class="px-2 py-1 bg-green-100 dark:bg-green-900 text-green-700 dark:text-green-300 rounded text-xs font-medium">POST</span></td>
+                                        <td class="px-4 py-2 text-sm font-mono text-gray-900 dark:text-gray-100">/api/v1/subscriptions/:id/duplicate</td>
+                                        <td class="px-4 py-2 text-sm text-gray-600 dark:text-gray-300">{{t .Lang "api_docs.desc_duplicate"}}</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -1511,10 +1521,14 @@
                                 <h5 class="text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">{{t .Lang "api_docs.response"}}</h5>
                                 <div class="bg-gray-50 dark:bg-gray-700/50 rounded-lg p-3 font-mono text-xs transition-colors duration-200">
 <pre>{
-  "total_count": 15,
-  "active_count": 12,
-  "total_cost": 245.67,
-  "categories": {
+  "total_monthly_spend": 164.98,
+  "total_annual_spend": 1979.76,
+  "active_subscriptions": 12,
+  "cancelled_subscriptions": 3,
+  "total_saved": 239.88,
+  "monthly_saved": 19.99,
+  "upcoming_renewals": 2,
+  "category_spending": {
     "Entertainment": 45.99,
     "Productivity": 89.00,
     "Storage": 29.99
@@ -1536,7 +1550,6 @@
                             </svg>
                             <div class="text-sm text-blue-800 dark:text-blue-200">
                                 <p>{{t .Lang "api_docs.resources_note"}}</p>
-                                <p class="mt-1">The test script <code class="bg-blue-100 dark:bg-blue-800 px-1 py-0.5 rounded text-blue-800 dark:text-blue-200">test-api.sh</code> provides interactive examples of API usage.</p>
                             </div>
                         </div>
                     </div>

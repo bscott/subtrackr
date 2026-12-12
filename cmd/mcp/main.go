@@ -15,6 +15,7 @@ import (
 	"subtrackr/internal/service"
 	"subtrackr/internal/version"
 	"time"
+	"unicode/utf8"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -87,6 +88,9 @@ func main() {
 		PaymentMethod    string  `json:"payment_method,omitempty" jsonschema:"payment method"`
 		Autopay          *bool   `json:"autopay,omitempty" jsonschema:"whether payment is charged automatically; omit when unknown"`
 		Account          string  `json:"account,omitempty" jsonschema:"account identifier"`
+		CustomerNumber   string  `json:"customer_number,omitempty" jsonschema:"the provider's customer number; at most 100 characters"`
+		ContractNumber   string  `json:"contract_number,omitempty" jsonschema:"the provider's contract or policy number; at most 100 characters"`
+		MinimumTermEnd   string  `json:"minimum_term_end,omitempty" jsonschema:"date in YYYY-MM-DD format the contract can first end after its minimum term; until then the cancel-by date is this date minus the notice period"`
 		URL              string  `json:"url,omitempty" jsonschema:"subscription URL"`
 		Notes            string  `json:"notes,omitempty" jsonschema:"additional notes"`
 		StartDate        string  `json:"start_date,omitempty" jsonschema:"start date in YYYY-MM-DD format"`
@@ -147,6 +151,18 @@ func main() {
 		if sub.RenewalDate, err = parseOptionalDate("renewal_date", input.RenewalDate); err != nil {
 			return nil, nil, err
 		}
+		if sub.CustomerNumber, err = parseReferenceNumber("customer_number", input.CustomerNumber); err != nil {
+			return nil, nil, err
+		}
+		if sub.ContractNumber, err = parseReferenceNumber("contract_number", input.ContractNumber); err != nil {
+			return nil, nil, err
+		}
+		if sub.MinimumTermEnd, err = parseOptionalDate("minimum_term_end", input.MinimumTermEnd); err != nil {
+			return nil, nil, err
+		}
+		if err := validateMinimumTerm(sub); err != nil {
+			return nil, nil, err
+		}
 		created, err := subscriptionService.Create(sub)
 		if err != nil {
 			return nil, nil, fmt.Errorf("failed to create subscription: %w", err)
@@ -165,6 +181,9 @@ func main() {
 		PaymentMethod    string  `json:"payment_method,omitempty" jsonschema:"new payment method; empty clears it"`
 		Autopay          *bool   `json:"autopay,omitempty" jsonschema:"new autopay state; null means unknown"`
 		Account          string  `json:"account,omitempty" jsonschema:"new account; empty clears it"`
+		CustomerNumber   string  `json:"customer_number,omitempty" jsonschema:"new customer number, at most 100 characters; empty clears it"`
+		ContractNumber   string  `json:"contract_number,omitempty" jsonschema:"new contract number, at most 100 characters; empty clears it"`
+		MinimumTermEnd   string  `json:"minimum_term_end,omitempty" jsonschema:"new minimum term end in YYYY-MM-DD format; empty clears it"`
 		URL              string  `json:"url,omitempty" jsonschema:"new URL; empty clears it"`
 		Notes            string  `json:"notes,omitempty" jsonschema:"new notes; empty clears them"`
 		StartDate        string  `json:"start_date,omitempty" jsonschema:"new start date in YYYY-MM-DD format; empty clears it"`
@@ -232,6 +251,16 @@ func main() {
 		if _, ok := provided["account"]; ok {
 			existing.Account = input.Account
 		}
+		if _, ok := provided["customer_number"]; ok {
+			if existing.CustomerNumber, err = parseReferenceNumber("customer_number", input.CustomerNumber); err != nil {
+				return nil, nil, err
+			}
+		}
+		if _, ok := provided["contract_number"]; ok {
+			if existing.ContractNumber, err = parseReferenceNumber("contract_number", input.ContractNumber); err != nil {
+				return nil, nil, err
+			}
+		}
 		if _, ok := provided["url"]; ok {
 			existing.URL = input.URL
 		}
@@ -267,6 +296,19 @@ func main() {
 		}
 		if _, ok := provided["renewal_date"]; ok {
 			if existing.RenewalDate, err = parseOptionalDate("renewal_date", input.RenewalDate); err != nil {
+				return nil, nil, err
+			}
+		}
+		_, termProvided := provided["minimum_term_end"]
+		if termProvided {
+			if existing.MinimumTermEnd, err = parseOptionalDate("minimum_term_end", input.MinimumTermEnd); err != nil {
+				return nil, nil, err
+			}
+		}
+		if _, startProvided := provided["start_date"]; termProvided || startProvided {
+			// Checked only when a date was sent, so an odd restored term does
+			// not block unrelated edits.
+			if err := validateMinimumTerm(existing); err != nil {
 				return nil, nil, err
 			}
 		}
@@ -351,6 +393,24 @@ func validateToCancelReminderDays(days int) error {
 		return nil
 	}
 	return fmt.Errorf("invalid to_cancel_reminder_days %d: must be 3, 5, or 14", days)
+}
+
+// parseReferenceNumber trims a customer or contract number and rejects one
+// longer than the model allows.
+func parseReferenceNumber(field, value string) (string, error) {
+	value = strings.TrimSpace(value)
+	if utf8.RuneCountInString(value) > models.MaxReferenceNumberLength {
+		return "", fmt.Errorf("%s must be at most %d characters", field, models.MaxReferenceNumberLength)
+	}
+	return value, nil
+}
+
+// validateMinimumTerm rejects a minimum term that ends on or before the start date.
+func validateMinimumTerm(sub *models.Subscription) error {
+	if sub.MinimumTermEnd != nil && sub.StartDate != nil && !sub.MinimumTermEnd.After(*sub.StartDate) {
+		return fmt.Errorf("minimum_term_end must be after start_date")
+	}
+	return nil
 }
 
 // parseOptionalDate parses a YYYY-MM-DD date. An empty value means no date.

@@ -110,6 +110,9 @@ func TestMCPServerOverStdio(t *testing.T) {
 		ReminderEnabled        bool       `json:"reminder_enabled"`
 		ToCancel               bool       `json:"to_cancel"`
 		ToCancelReminderDays   int        `json:"to_cancel_reminder_days"`
+		CustomerNumber         string     `json:"customer_number"`
+		ContractNumber         string     `json:"contract_number"`
+		MinimumTermEnd         *time.Time `json:"minimum_term_end"`
 		Category               struct {
 			ID   uint   `json:"id"`
 			Name string `json:"name"`
@@ -394,6 +397,41 @@ func TestMCPServerOverStdio(t *testing.T) {
 		require.Nil(t, unchanged.StartDate)
 
 		callError("update_subscription", map[string]any{"id": 999999, "cost": 1})
+		call("delete_subscription", map[string]any{"id": sub.ID})
+	})
+
+	t.Run("customer number, contract number and minimum term end", func(t *testing.T) {
+		var sub subscription
+		decode(call("create_subscription", map[string]any{
+			"name": "MCP Contract", "cost": 20, "schedule": "Monthly", "start_date": "2026-01-01",
+			"customer_number": " K-1 ", "contract_number": "V-1", "minimum_term_end": "2028-01-01",
+		}), &sub)
+		require.Equal(t, "K-1", sub.CustomerNumber, "surrounding whitespace is trimmed")
+		require.Equal(t, "V-1", sub.ContractNumber)
+		require.NotNil(t, sub.MinimumTermEnd)
+		require.Equal(t, "2028-01-01", sub.MinimumTermEnd.Format("2006-01-02"))
+
+		var out subscription
+		decode(call("update_subscription", map[string]any{"id": sub.ID, "notes": "unrelated"}), &out)
+		require.Equal(t, "K-1", out.CustomerNumber, "omitted fields keep their values")
+		require.Equal(t, "V-1", out.ContractNumber)
+		require.NotNil(t, out.MinimumTermEnd)
+
+		decode(call("update_subscription", map[string]any{"id": sub.ID, "contract_number": "", "minimum_term_end": ""}), &out)
+		require.Equal(t, "K-1", out.CustomerNumber)
+		require.Empty(t, out.ContractNumber, "an empty value clears it")
+		require.Nil(t, out.MinimumTermEnd, "an empty value clears it")
+
+		tooLong := strings.Repeat("9", 101)
+		require.Contains(t, callError("update_subscription", map[string]any{"id": sub.ID, "customer_number": tooLong}), "at most 100 characters")
+		require.Contains(t, callError("create_subscription", map[string]any{"name": "X", "cost": 1, "schedule": "Monthly", "contract_number": tooLong}), "at most 100 characters")
+		require.Contains(t, callError("update_subscription", map[string]any{"id": sub.ID, "minimum_term_end": "2025-12-31"}), "after start_date")
+		require.Contains(t, callError("update_subscription", map[string]any{"id": sub.ID, "minimum_term_end": "soon"}), "minimum_term_end")
+
+		var unchanged subscription
+		decode(call("get_subscription", map[string]any{"id": sub.ID}), &unchanged)
+		require.Equal(t, "K-1", unchanged.CustomerNumber, "a refused update changes nothing")
+		require.Nil(t, unchanged.MinimumTermEnd)
 		call("delete_subscription", map[string]any{"id": sub.ID})
 	})
 
