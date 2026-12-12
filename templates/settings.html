@@ -1062,6 +1062,49 @@
                 </div>
 
                 <div class="bg-gray-50 dark:bg-gray-700/50 rounded-lg p-4 mt-4 transition-colors duration-200">
+                    <div class="flex items-center justify-between gap-4">
+                        <div>
+                            <h4 class="text-sm font-medium text-gray-900 dark:text-white">{{t .Lang "settings.auth_warning"}}</h4>
+                            <p class="text-sm text-gray-600 dark:text-gray-300">{{t .Lang "settings.auth_warning_help"}}</p>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer flex-shrink-0">
+                            <input type="checkbox" id="auth-warning-toggle" class="sr-only peer"
+                                   aria-label="{{t .Lang "settings.auth_warning"}}"
+                                   {{if .AuthWarningEnabled}}checked{{end}}>
+                            <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                        </label>
+                    </div>
+                    <p id="auth-warning-error" role="alert" class="hidden mt-2 text-sm text-red-600 dark:text-red-400">{{t .Lang "auth_warning.save_failed"}}</p>
+                    <script>
+                    (function () {
+                        var toggle = document.getElementById('auth-warning-toggle');
+                        var error = document.getElementById('auth-warning-error');
+                        function failed(wanted) { toggle.checked = !wanted; error.classList.remove('hidden'); }
+                        toggle.addEventListener('change', function () {
+                            var wanted = toggle.checked;
+                            error.classList.add('hidden');
+                            fetch('/api/settings/auth-warning', {
+                                method: 'POST',
+                                credentials: 'same-origin',
+                                headers: {'Content-Type': 'application/x-www-form-urlencoded', 'HX-Request': 'true'},
+                                body: 'enabled=' + wanted
+                            }).then(function (res) {
+                                // An expired session answers 401 with HX-Redirect to the login page.
+                                var redirect = res.headers.get('HX-Redirect');
+                                if (redirect) { window.location.href = redirect; return; }
+                                if (!res.ok || res.redirected) { failed(wanted); return; }
+                                // Turning it off hides the banner on this page too; turning it on shows it from the next page load.
+                                if (!wanted) {
+                                    var banner = document.getElementById('auth-warning');
+                                    if (banner) { banner.remove(); }
+                                }
+                            }, function () { failed(wanted); });
+                        });
+                    })();
+                    </script>
+                </div>
+
+                <div class="bg-gray-50 dark:bg-gray-700/50 rounded-lg p-4 mt-4 transition-colors duration-200">
                     <h4 class="text-sm font-medium text-gray-900 dark:text-white mb-2">{{t .Lang "settings.oidc_title"}}</h4>
                     <p class="text-sm text-gray-600 dark:text-gray-300 mb-4">{{t .Lang "settings.oidc_help"}}</p>
                     <form id="oidc-form" hx-post="/api/settings/auth/oidc" hx-target="#oidc-message" hx-swap="innerHTML">

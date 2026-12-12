@@ -18,10 +18,10 @@ func renderAnalyticsTemplate(t *testing.T, stats *models.Stats) string {
 	t.Helper()
 
 	tmpl, err := template.New("analytics.html").Funcs(template.FuncMap{
-		"loginOff":     func() bool { return false },
-		"t":            func(_ interface{}, key string) string { return key },
-		"mul":          func(a, b float64) float64 { return a * b },
-		"formatAmount": service.FormatAmount,
+		"showAuthWarning": func() bool { return false },
+		"t":               func(_ interface{}, key string) string { return key },
+		"mul":             func(a, b float64) float64 { return a * b },
+		"formatAmount":    service.FormatAmount,
 		"div": func(a, b float64) float64 {
 			if b == 0 {
 				return 0
@@ -46,10 +46,10 @@ func renderDashboardTemplate(t *testing.T, stats *models.Stats) string {
 	t.Helper()
 
 	tmpl, err := template.New("dashboard.html").Funcs(template.FuncMap{
-		"loginOff":     func() bool { return false },
-		"t":            func(_ interface{}, key string) string { return key },
-		"mul":          func(a, b float64) float64 { return a * b },
-		"formatAmount": service.FormatAmount,
+		"showAuthWarning": func() bool { return false },
+		"t":               func(_ interface{}, key string) string { return key },
+		"mul":             func(a, b float64) float64 { return a * b },
+		"formatAmount":    service.FormatAmount,
 		"div": func(a, b float64) float64 {
 			if b == 0 {
 				return 0
@@ -198,13 +198,13 @@ func TestAggregateTemplates_UseCurrencyDecimals(t *testing.T) {
 
 func TestDashboardTemplate_UsesSubscriptionCurrencyDecimals(t *testing.T) {
 	tmpl, err := template.New("dashboard.html").Funcs(template.FuncMap{
-		"loginOff":      func() bool { return false },
-		"t":             func(_ interface{}, key string) string { return key },
-		"mul":           func(a, b float64) float64 { return a * b },
-		"formatAmount":  service.FormatAmount,
-		"div":           func(a, b float64) float64 { return a / b },
-		"statusLabel":   func(_ interface{}, status string) string { return status },
-		"scheduleLabel": func(_ interface{}, schedule string, _ int) string { return schedule },
+		"showAuthWarning": func() bool { return false },
+		"t":               func(_ interface{}, key string) string { return key },
+		"mul":             func(a, b float64) float64 { return a * b },
+		"formatAmount":    service.FormatAmount,
+		"div":             func(a, b float64) float64 { return a / b },
+		"statusLabel":     func(_ interface{}, status string) string { return status },
+		"scheduleLabel":   func(_ interface{}, schedule string, _ int) string { return schedule },
 	}).ParseFiles(filepath.Join("..", "..", "templates", "dashboard.html"), filepath.Join("..", "..", "templates", "auth-warning.html"))
 	require.NoError(t, err)
 

@@ -916,6 +916,7 @@ func (h *SubscriptionHandler) Settings(c *gin.Context) {
 		"SMTPConfigured":               smtpConfigured,
 		"AuthEnabled":                  authEnabled,
 		"AuthUsername":                 authUsername,
+		"AuthWarningEnabled":           h.settingsService.IsAuthWarningEnabled(),
 		"OIDCConfig":                   oidcConfig,
 		"OIDCConfigured":               oidcConfigured,
 		"ICalSubscriptionEnabled":      icalSubscriptionEnabled,

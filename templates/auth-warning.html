@@ -1,4 +1,4 @@
-{{define "auth-warning"}}{{if loginOff}}
+{{define "auth-warning"}}{{if showAuthWarning}}
 <div id="auth-warning" data-auth-warning role="status"
      class="border-b border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/30 text-amber-900 dark:text-amber-100 text-sm">
     <div class="max-w-7xl mx-auto px-4 py-2 flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -8,12 +8,14 @@
         <span class="flex-1 min-w-0">{{t .Lang "auth_warning.message"}}</span>
         <a href="/settings#security" class="font-medium underline hover:no-underline">{{t .Lang "auth_warning.action"}}</a>
         <button type="button" data-auth-warning-dismiss class="text-amber-800 dark:text-amber-200 hover:underline">{{t .Lang "auth_warning.dismiss"}}</button>
+        <button type="button" data-auth-warning-off class="text-amber-800 dark:text-amber-200 hover:underline">{{t .Lang "auth_warning.turn_off"}}</button>
+        <span data-auth-warning-error role="alert" class="hidden w-full text-red-700 dark:text-red-300">{{t .Lang "auth_warning.save_failed"}}</span>
     </div>
 </div>
 <script>
 (function () {
-    // Hiding lasts 30 days, so a deliberate choice to run without login on a
-    // private network is respected without the warning going away for good.
+    // "Hide for 30 days" is per browser. "Don't show again" turns the warning
+    // off on the server, for every browser; Settings > Security turns it back on.
     var key = 'subtrackr-auth-warning-hidden-until';
     var banner = document.getElementById('auth-warning');
     var until = 0;
@@ -22,6 +24,24 @@
     banner.querySelector('[data-auth-warning-dismiss]').addEventListener('click', function () {
         try { localStorage.setItem(key, String(Date.now() + 30 * 24 * 60 * 60 * 1000)); } catch (e) {}
         banner.remove();
+    });
+    var off = banner.querySelector('[data-auth-warning-off]');
+    var error = banner.querySelector('[data-auth-warning-error]');
+    function failed() { off.disabled = false; error.classList.remove('hidden'); }
+    off.addEventListener('click', function () {
+        off.disabled = true;
+        error.classList.add('hidden');
+        fetch('/api/settings/auth-warning', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {'Content-Type': 'application/x-www-form-urlencoded', 'HX-Request': 'true'},
+            body: 'enabled=false'
+        }).then(function (res) {
+            // An expired session answers 401 with HX-Redirect to the login page.
+            var redirect = res.headers.get('HX-Redirect');
+            if (redirect) { window.location.href = redirect; return; }
+            if (res.ok && !res.redirected) { banner.remove(); } else { failed(); }
+        }, failed);
     });
 })();
 </script>

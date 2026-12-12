@@ -312,6 +312,17 @@ func (s *SettingsService) IsDarkModeEnabled() bool {
 
 // Auth-related methods
 
+// IsAuthWarningEnabled reports whether pages warn while no login is set up.
+// It is on unless the user has turned it off.
+func (s *SettingsService) IsAuthWarningEnabled() bool {
+	return s.GetBoolSettingWithDefault("auth_warning_enabled", true)
+}
+
+// SetAuthWarningEnabled saves whether pages warn while no login is set up.
+func (s *SettingsService) SetAuthWarningEnabled(enabled bool) error {
+	return s.SetBoolSetting("auth_warning_enabled", enabled)
+}
+
 // IsAuthEnabled returns whether authentication is enabled
 func (s *SettingsService) IsAuthEnabled() bool {
 	return s.GetBoolSettingWithDefault("auth_enabled", false)

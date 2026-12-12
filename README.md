@@ -65,7 +65,7 @@ docker-compose up -d
 
 3. **Access SubTrackr**: Open http://localhost:8080
 
-4. **Turn on login**: A fresh install has **no login**, and every page shows a warning until you set one up. Anyone who can reach the port can see and change your data, so turn on login in **Settings → Security** before SubTrackr is reachable from anywhere but your own machine. See [Login and authentication](#-login-and-authentication).
+4. **Turn on login**: A fresh install has **no login**, and every page shows a warning until you set one up or turn the warning off. Anyone who can reach the port can see and change your data, so turn on login in **Settings → Security** before SubTrackr is reachable from anywhere but your own machine. See [Login and authentication](#-login-and-authentication).
 
 ### Option 2: Docker Run
 
@@ -400,7 +400,7 @@ Committed upgrade tests cover a captured v0.6.10 fresh-install schema, a v0.3.0 
 
 ## 🔐 Login and authentication
 
-Login is **off** on a fresh install, so SubTrackr works as soon as it starts on a private machine. While no login is set up, every page shows a warning banner with a link to turn it on. You can hide the banner for 30 days at a time.
+Login is **off** on a fresh install, so SubTrackr works as soon as it starts on a private machine. While no login is set up, every page shows a warning banner with a link to turn it on. You can hide it for 30 days in one browser, or choose **Don't show again** to turn it off for every browser, for example when SubTrackr is only reachable on your own network or a reverse proxy already asks for a login. **Settings → Security → Warn while login is off** turns it back on. Turning login off again after it was on also brings the warning back.
 
 Turn login on in **Settings → Security**. There are two ways to sign in, and you can use either or both:
 

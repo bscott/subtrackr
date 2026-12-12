@@ -111,7 +111,9 @@ func main() {
 	router := gin.Default()
 
 	// Pages warn while neither local nor OIDC login protects them.
-	loginOff := func() bool { return !settingsService.IsAnyAuthEnabled() }
+	showAuthWarning := func() bool {
+		return !settingsService.IsAnyAuthEnabled() && settingsService.IsAuthWarningEnabled()
+	}
 
 	// Create template functions
 	router.SetFuncMap(template.FuncMap{
@@ -152,13 +154,13 @@ func main() {
 			langStr, _ := lang.(string)
 			return i18nCatalog.T(langStr, key)
 		},
-		"statusLabel":   statusLabelFunc(i18nCatalog),
-		"scheduleLabel": scheduleLabelFunc(i18nCatalog),
-		"loginOff":      loginOff,
+		"statusLabel":     statusLabelFunc(i18nCatalog),
+		"scheduleLabel":   scheduleLabelFunc(i18nCatalog),
+		"showAuthWarning": showAuthWarning,
 	})
 
 	// Load HTML templates with error handling
-	tmpl := loadTemplates(i18nCatalog, loginOff)
+	tmpl := loadTemplates(i18nCatalog, showAuthWarning)
 	if tmpl != nil && len(tmpl.Templates()) > 0 {
 		router.SetHTMLTemplate(tmpl)
 	} else {
@@ -269,16 +271,16 @@ func scheduleLabelFunc(catalog *i18n.Catalog) func(interface{}, string, int) str
 }
 
 // loadTemplates loads HTML templates with better error handling for arm64 compatibility.
-// loginOff reports whether the app is running without login; nil means it is not.
-func loadTemplates(catalog *i18n.Catalog, loginOff func() bool) *template.Template {
+// showAuthWarning reports whether pages should warn that login is off; nil means never.
+func loadTemplates(catalog *i18n.Catalog, showAuthWarning func() bool) *template.Template {
 	tmpl := template.New("")
-	if loginOff == nil {
-		loginOff = func() bool { return false }
+	if showAuthWarning == nil {
+		showAuthWarning = func() bool { return false }
 	}
 
 	// Add template functions
 	tmpl.Funcs(template.FuncMap{
-		"loginOff": loginOff,
+		"showAuthWarning": showAuthWarning,
 		"t": func(lang interface{}, key string) string {
 			langStr, _ := lang.(string)
 			return catalog.T(langStr, key)
@@ -481,6 +483,7 @@ func setupRoutes(router *gin.Engine, handler *handlers.SubscriptionHandler, sett
 
 		// Dark mode setting
 		api.POST("/settings/dark-mode", settingsHandler.ToggleDarkMode)
+		api.POST("/settings/auth-warning", settingsHandler.SetAuthWarning)
 
 		// Category management routes
 		api.GET("/categories", categoryHandler.ListCategories)
