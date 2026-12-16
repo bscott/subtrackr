@@ -142,6 +142,10 @@ Themes persist across all pages and are saved per user. Change themes anytime fr
 
 ## ✨ What's New
 
+### v0.8.1
+- **Styling works without internet access**: the stylesheet is now built into SubTrackr instead of loaded from the Tailwind CDN, so pages no longer show up unstyled when that CDN is slow, down or blocked by an ad blocker, DNS filter or firewall.
+- **Turn off the login warning**: choose "Don't show again" on the warning, or use the switch in **Settings → Security**. See [Login and authentication](#-login-and-authentication).
+
 ### v0.8.0
 - **OpenAPI spec**: the API is described at `/api/v1/openapi.json`, served without an API key, so scripts, API clients and AI agents can discover the endpoints and schemas. See [OpenAPI Specification](#openapi-specification).
 - **Customer and contract numbers**: keep the provider's customer number and contract or policy number with each subscription. Both show in the list and can be searched.
@@ -627,7 +631,7 @@ The MCP server shares the same SQLite database as the web server, so changes mad
 
 - **Backend**: Go with Gin framework
 - **Database**: SQLite (no external database needed!)
-- **Frontend**: HTMX 4 (served by SubTrackr) + Tailwind CSS
+- **Frontend**: HTMX 4 and Tailwind CSS, both served by SubTrackr (no CDN)
 - **Deployment**: Docker & Docker Compose
 
 ## 🛠️ Development
@@ -648,6 +652,13 @@ go run cmd/server/main.go
 
 # Build binary
 go build -o subtrackr cmd/server/main.go
+```
+
+The stylesheet `web/static/css/tailwind.css` is built from the templates and committed. After adding or changing Tailwind classes in `templates/` or `web/static/js/`, rebuild it and commit the result (CI fails if it is out of date):
+
+```bash
+npm ci
+npm run build:css
 ```
 
 ### Building Docker Image

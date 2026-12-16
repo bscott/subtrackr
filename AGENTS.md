@@ -9,7 +9,7 @@ SubTrackr is a self-hosted subscription management application built with Go and
 ### Tech Stack
 - **Backend**: Go 1.24 with the Gin web framework
 - **Database**: SQLite (GORM)
-- **Frontend**: HTMX 4 (served locally) + Tailwind CSS; html/template with i18n strings in `web/locales/`
+- **Frontend**: HTMX 4 and Tailwind CSS 3, both served locally (no CDN); html/template with i18n strings in `web/locales/`
 - **Deployment**: Docker & Docker Compose
 
 ### Project Structure
@@ -182,7 +182,7 @@ subtrackr/
 
 #### Frontend
 - Use HTMX for dynamic updates
-- Tailwind CSS for styling
+- Tailwind CSS for styling. `web/static/css/tailwind.css` is built from `templates/` and `web/static/js/` by `npm run build:css` (config in `tailwind.config.js`) and committed; rebuild it after changing classes, or CI fails. Never load scripts or styles from another host
 - Dark mode support via class-based switching
 - Mobile-responsive design
 

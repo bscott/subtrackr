@@ -10,13 +10,9 @@ const { openAddForm, gotoSubscriptions, modal, seed, uniqueName } = require('./h
 
 const PAGES = ['/', '/subscriptions', '/analytics', '/calendar', '/settings', '/login', '/forgot-password'];
 
-// Tailwind is loaded from its CDN build, which warns about production use on
-// every page. The warning is recorded, not treated as a failure.
-const KNOWN_WARNING = /cdn\.tailwindcss\.com should not be used in production/;
-
 function attach(testInfo, report) {
   for (const warning of report.warnings) {
-    testInfo.annotations.push({ type: KNOWN_WARNING.test(warning) ? 'known-warning' : 'console-warning', description: warning });
+    testInfo.annotations.push({ type: 'console-warning', description: warning });
   }
 }
 
