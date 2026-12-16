@@ -347,7 +347,7 @@
   "settings.security_description": "Bescherm je SubTrackr-installatie met inlogauthenticatie",
   "settings.require_login_help": "Schakel authenticatie in om je gegevens te beschermen",
   "settings.auth_warning": "Waarschuwen zolang inloggen uit staat",
-  "settings.auth_warning_help": "Toont op elke pagina een melding zolang er geen login is ingesteld. Zet dit uit als SubTrackr alleen in je eigen netwerk bereikbaar is of al wordt beschermd door een login ervoor, zoals je reverse proxy.",
+  "settings.auth_warning_help": "Toont op het dashboard en op deze pagina een melding zolang er geen login is ingesteld. Zet dit uit als SubTrackr alleen in je eigen netwerk bereikbaar is of al wordt beschermd door een login ervoor, zoals je reverse proxy.",
   "settings.password_min_length": "Minimaal 8 tekens",
   "settings.currency_description": "Kies je voorkeursvaluta voor het tonen van abonnementskosten",
   "settings.currency_rates_source": "Wisselkoersen komen van %s.",

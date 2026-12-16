@@ -2,6 +2,9 @@ package main
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"subtrackr/internal/i18n"
@@ -42,4 +45,21 @@ func TestAuthWarningShowsOnlyWhenWanted(t *testing.T) {
 		})
 	}
 
+}
+
+// The banner shows on the dashboard and Settings only; the other pages stay
+// quiet so it doesn't follow you around the app.
+func TestAuthWarningOnlyOnDashboardAndSettings(t *testing.T) {
+	t.Chdir("../..")
+	files, err := filepath.Glob("templates/*.html")
+	require.NoError(t, err)
+	var with []string
+	for _, file := range files {
+		contents, err := os.ReadFile(file)
+		require.NoError(t, err)
+		if strings.Contains(string(contents), `{{template "auth-warning" .}}`) {
+			with = append(with, filepath.Base(file))
+		}
+	}
+	assert.ElementsMatch(t, []string{"dashboard.html", "settings.html"}, with)
 }

@@ -347,7 +347,7 @@
   "settings.security_description": "Schützen Sie Ihre SubTrackr-Instanz mit Login-Authentifizierung",
   "settings.require_login_help": "Authentifizierung aktivieren, um Ihre Daten zu schützen",
   "settings.auth_warning": "Warnen, solange die Anmeldung deaktiviert ist",
-  "settings.auth_warning_help": "Zeigt auf jeder Seite einen Hinweis, solange keine Anmeldung eingerichtet ist. Schalte ihn aus, wenn SubTrackr nur in deinem eigenen Netzwerk erreichbar ist oder bereits eine vorgeschaltete Anmeldung, etwa dein Reverse Proxy, es schützt.",
+  "settings.auth_warning_help": "Zeigt auf der Übersicht und auf dieser Seite einen Hinweis, solange keine Anmeldung eingerichtet ist. Schalte ihn aus, wenn SubTrackr nur in deinem eigenen Netzwerk erreichbar ist oder bereits eine vorgeschaltete Anmeldung, etwa dein Reverse Proxy, es schützt.",
   "settings.password_min_length": "Mindestens 8 Zeichen",
   "settings.currency_description": "Wählen Sie Ihre bevorzugte Währung für die Anzeige der Abonnementkosten",
   "settings.currency_rates_source": "Wechselkurse stammen von %s.",

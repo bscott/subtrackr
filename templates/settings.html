@@ -1058,6 +1058,14 @@
                             <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
                         </label>
                     </div>
+                    {{if .LoginOff}}
+                    <p data-login-off-notice class="mt-3 flex items-start gap-2 text-sm text-amber-800 dark:text-amber-200">
+                        <svg class="w-4 h-4 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"></path>
+                        </svg>
+                        <span>{{t .Lang "auth_warning.message"}}</span>
+                    </p>
+                    {{end}}
                     <p id="auth-warning-error" role="alert" class="hidden mt-2 text-sm text-red-600 dark:text-red-400">{{t .Lang "auth_warning.save_failed"}}</p>
                     <script>
                     (function () {

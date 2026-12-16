@@ -337,7 +337,7 @@
   "settings.security_description": "使用登录认证保护你的 SubTrackr 实例",
   "settings.require_login_help": "启用认证以保护你的数据",
   "settings.auth_warning": "登录关闭时显示警告",
-  "settings.auth_warning_help": "未设置登录时，每个页面都会显示提示。如果 SubTrackr 只能在你自己的网络中访问，或已由前置登录（例如反向代理）保护，可以关闭此提示。",
+  "settings.auth_warning_help": "未设置登录时，仪表盘和此页面会显示提示。如果 SubTrackr 只能在你自己的网络中访问，或已由前置登录（例如反向代理）保护，可以关闭此提示。",
   "settings.password_min_length": "至少 8 个字符",
   "settings.currency_description": "选择显示订阅费用的首选货币",
   "settings.currency_rates_source": "汇率来自 %s。",

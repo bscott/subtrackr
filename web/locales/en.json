@@ -347,7 +347,7 @@
   "settings.security_description": "Protect your SubTrackr instance with login authentication",
   "settings.require_login_help": "Enable authentication to protect your data",
   "settings.auth_warning": "Warn while login is off",
-  "settings.auth_warning_help": "Shows a banner on every page while no login is set up. Turn it off if SubTrackr is only reachable on your own network or a login in front of it, such as your reverse proxy, already protects it.",
+  "settings.auth_warning_help": "Shows a banner on the dashboard and on this page while no login is set up. Turn it off if SubTrackr is only reachable on your own network or a login in front of it, such as your reverse proxy, already protects it.",
   "settings.password_min_length": "Minimum 8 characters",
   "settings.currency_description": "Choose your preferred currency for displaying subscription costs",
   "settings.currency_rates_source": "Exchange rates come from %s.",

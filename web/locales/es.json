@@ -347,7 +347,7 @@
   "settings.security_description": "Protege tu instancia de SubTrackr con autenticación de inicio de sesión",
   "settings.require_login_help": "Habilita la autenticación para proteger tus datos",
   "settings.auth_warning": "Avisar mientras el inicio de sesión esté desactivado",
-  "settings.auth_warning_help": "Muestra un aviso en todas las páginas mientras no haya un inicio de sesión configurado. Desactívalo si SubTrackr solo es accesible desde tu propia red o ya lo protege un inicio de sesión delante, como tu proxy inverso.",
+  "settings.auth_warning_help": "Muestra un aviso en el panel y en esta página mientras no haya un inicio de sesión configurado. Desactívalo si SubTrackr solo es accesible desde tu propia red o ya lo protege un inicio de sesión delante, como tu proxy inverso.",
   "settings.password_min_length": "Mínimo 8 caracteres",
   "settings.currency_description": "Elige tu moneda preferida para mostrar los costos de suscripción",
   "settings.currency_rates_source": "Los tipos de cambio provienen de %s.",

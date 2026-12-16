@@ -23,7 +23,7 @@ A self-hosted subscription management application built with Go and HTMX. Track 
 - 🤖 **MCP Server**: AI integration via Model Context Protocol for Claude and other AI assistants
 - 🐳 **Docker Ready**: Easy deployment with Docker
 - 🔒 **Self-Hosted**: Your data stays on your server
-- 🔐 **Login**: Optional username and password, or single sign-on through OpenID Connect (Pocket ID, Authentik, Keycloak and others). Off on a fresh install, and every page warns until you turn it on
+- 🔐 **Login**: Optional username and password, or single sign-on through OpenID Connect (Pocket ID, Authentik, Keycloak and others). Off on a fresh install, and the dashboard and Settings warn until you turn it on
 - 📱 **Mobile Responsive**: Optimized mobile experience with hamburger menu navigation
 - ⌨️ **Keyboard Friendly**: The add/edit form and mobile menu keep keyboard focus inside, close with Escape and return focus where you left off
 - 📆 **Date Formats**: `MM/DD/YYYY`, `DD/MM/YYYY`, `YYYY-MM-DD` or `DD.MM.YYYY`
@@ -65,7 +65,7 @@ docker-compose up -d
 
 3. **Access SubTrackr**: Open http://localhost:8080
 
-4. **Turn on login**: A fresh install has **no login**, and every page shows a warning until you set one up or turn the warning off. Anyone who can reach the port can see and change your data, so turn on login in **Settings → Security** before SubTrackr is reachable from anywhere but your own machine. See [Login and authentication](#-login-and-authentication).
+4. **Turn on login**: A fresh install has **no login**, and the dashboard and Settings show a warning until you set one up or turn the warning off. Anyone who can reach the port can see and change your data, so turn on login in **Settings → Security** before SubTrackr is reachable from anywhere but your own machine. See [Login and authentication](#-login-and-authentication).
 
 ### Option 2: Docker Run
 
@@ -144,7 +144,7 @@ Themes persist across all pages and are saved per user. Change themes anytime fr
 
 ### v0.8.1
 - **Styling works without internet access**: the stylesheet is now built into SubTrackr instead of loaded from the Tailwind CDN, so pages no longer show up unstyled when that CDN is slow, down or blocked by an ad blocker, DNS filter or firewall.
-- **Turn off the login warning**: choose "Don't show again" on the warning, or use the switch in **Settings → Security**. See [Login and authentication](#-login-and-authentication).
+- **Quieter login warning**: it now shows only on the dashboard and Settings, not on every page. Choose "Don't show again" on the warning, or use the switch in **Settings → Security**, to turn it off. See [Login and authentication](#-login-and-authentication).
 
 ### v0.8.0
 - **OpenAPI spec**: the API is described at `/api/v1/openapi.json`, served without an API key, so scripts, API clients and AI agents can discover the endpoints and schemas. See [OpenAPI Specification](#openapi-specification).
@@ -404,7 +404,7 @@ Committed upgrade tests cover a captured v0.6.10 fresh-install schema, a v0.3.0 
 
 ## 🔐 Login and authentication
 
-Login is **off** on a fresh install, so SubTrackr works as soon as it starts on a private machine. While no login is set up, every page shows a warning banner with a link to turn it on. You can hide it for 30 days in one browser, or choose **Don't show again** to turn it off for every browser, for example when SubTrackr is only reachable on your own network or a reverse proxy already asks for a login. **Settings → Security → Warn while login is off** turns it back on. Turning login off again after it was on also brings the warning back.
+Login is **off** on a fresh install, so SubTrackr works as soon as it starts on a private machine. While no login is set up, the dashboard and Settings show a warning banner with a link to turn it on, and **Settings → Security** always notes that login is off. You can hide it for 30 days in one browser, or choose **Don't show again** to turn it off for every browser, for example when SubTrackr is only reachable on your own network or a reverse proxy already asks for a login. **Settings → Security → Warn while login is off** turns it back on. Turning login off again after it was on also brings the warning back.
 
 Turn login on in **Settings → Security**. There are two ways to sign in, and you can use either or both:
 
