@@ -359,7 +359,7 @@ func TestLocales_NtfyAndGotifyKeysTranslatedEverywhere(t *testing.T) {
 	catalog := i18n.NewCatalog()
 	require.NoError(t, catalog.LoadDir(filepath.Join(repoRoot(t), "web", "locales")))
 	languages := catalog.AvailableLanguages()
-	require.Len(t, languages, 5)
+	require.Len(t, languages, 6)
 
 	// Words that legitimately read the same in several languages.
 	sameAllowed := map[string]bool{
