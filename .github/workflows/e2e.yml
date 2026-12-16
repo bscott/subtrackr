@@ -73,6 +73,14 @@ jobs:
       - name: Install Playwright
         run: npm ci --no-audit --no-fund
 
+      - name: Check the built stylesheet matches the templates
+        run: |
+          npm run build:css
+          git diff --exit-code -- web/static/css/tailwind.css || {
+            echo "::error::web/static/css/tailwind.css is out of date. Run npm run build:css and commit it."
+            exit 1
+          }
+
       - name: Test server isolation guards
         run: node --test tests/helpers/server-process.test.cjs
 

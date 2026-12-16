@@ -463,6 +463,47 @@ func (h *SettingsHandler) UpdateDateFormat(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"date_format": format})
 }
 
+// SetAuthWarning turns the warning shown while login is off on or off. The
+// choice is stored on the server, so it applies in every browser.
+//
+// It requires the HX-Request header that SubTrackr's own pages send. A custom
+// header can't be added by a plain cross-site form, and adding it from another
+// site's script triggers a CORS preflight that SubTrackr doesn't answer, so a
+// page on another site can't silently turn the warning off while login is off.
+func (h *SettingsHandler) SetAuthWarning(c *gin.Context) {
+	if c.GetHeader("HX-Request") != "true" {
+		c.JSON(http.StatusForbidden, gin.H{"error": "This request must come from SubTrackr"})
+		return
+	}
+	var enabled bool
+	switch c.PostForm("enabled") {
+	case "true":
+		enabled = true
+	case "false":
+		enabled = false
+	default:
+		c.JSON(http.StatusBadRequest, gin.H{"error": "enabled must be true or false"})
+		return
+	}
+	if err := h.service.SetAuthWarningEnabled(enabled); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not save the setting"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"enabled": enabled})
+}
+
+// rearmAuthWarning turns the login-off warning back on when login has just gone
+// from on to off. An earlier "Don't show again" was a choice about a setup that
+// has since changed (for example a reverse proxy login), so it is not carried
+// over to a new period without login.
+func (h *SettingsHandler) rearmAuthWarning(wasOn bool) {
+	if wasOn && !h.service.IsAnyAuthEnabled() {
+		if err := h.service.SetAuthWarningEnabled(true); err != nil {
+			log.Printf("Could not turn the login-off warning back on: %v", err)
+		}
+	}
+}
+
 // ToggleDarkMode toggles dark mode preference
 func (h *SettingsHandler) ToggleDarkMode(c *gin.Context) {
 	enabled := c.PostForm("enabled") == "true"
@@ -586,6 +627,7 @@ func (h *SettingsHandler) SaveOIDCSettings(c *gin.Context) {
 		}
 	}
 
+	wasOn := h.service.IsAnyAuthEnabled()
 	if err := h.service.SaveOIDCConfig(config); err != nil {
 		c.HTML(http.StatusInternalServerError, "auth-message.html", gin.H{
 			"Error": "Failed to save OIDC settings",
@@ -593,6 +635,7 @@ func (h *SettingsHandler) SaveOIDCSettings(c *gin.Context) {
 		})
 		return
 	}
+	h.rearmAuthWarning(wasOn)
 	c.HTML(http.StatusOK, "auth-message.html", gin.H{
 		"Message": "OIDC settings saved successfully",
 		"Type":    "success",
@@ -616,7 +659,11 @@ func normalizeOIDCScopes(value string) []string {
 
 // DisableAuth disables authentication
 func (h *SettingsHandler) DisableAuth(c *gin.Context) {
+	wasOn := h.service.IsAnyAuthEnabled()
 	err := h.service.DisableAuth()
+	if err == nil {
+		h.rearmAuthWarning(wasOn)
+	}
 	if err != nil {
 		c.HTML(http.StatusInternalServerError, "auth-message.html", gin.H{
 			"Error": err.Error(),

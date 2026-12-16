@@ -1,11 +1,13 @@
 {
   "scripts": {
+    "build:css": "tailwindcss -c tailwind.config.js -i web/tailwind/input.css -o web/static/css/tailwind.css --minify",
     "test": "playwright test",
     "test:headed": "playwright test --headed",
     "test:ui": "playwright test --ui",
     "test:report": "playwright show-report"
   },
   "devDependencies": {
-    "@playwright/test": "1.56"
+    "@playwright/test": "1.56",
+    "tailwindcss": "3.4.19"
   }
 }
