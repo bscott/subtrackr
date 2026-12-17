@@ -75,12 +75,15 @@ test.describe('subscription list actions column', () => {
         }
         expect(await paint(cell), `${theme}: cell matches its row`).toEqual(await paint(tr));
 
-        // The row fades its hover colour in over 150 ms, so compare once it has settled.
+        // The row fades its hover colour in over 150 ms, and WebKit updates the
+        // inherited cell colour a little after the row, so wait for them to settle.
         await tr.locator('td').first().hover();
-        await tr.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
-        const hovered = await paint(tr);
-        expect(opaque(await paint(cell)), `${theme}: hovered cell is opaque`).toBe(true);
-        expect(await paint(cell), `${theme}: hovered cell matches its row`).toEqual(hovered);
+        await expect
+          .poll(async () => {
+            const [rowPaint, cellPaint] = [await paint(tr), await paint(cell)];
+            return JSON.stringify(rowPaint) === JSON.stringify(cellPaint) && opaque(cellPaint);
+          }, { message: `${theme}: hovered cell is opaque and matches its row`, timeout: 3000 })
+          .toBe(true);
       }
     } finally {
       await request.delete(`/api/subscriptions/${sub.id}`);
