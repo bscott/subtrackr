@@ -576,7 +576,7 @@ The response also carries currency conversion details (`conversion_complete`, `c
 
 ## 🤖 MCP Server (AI Integration)
 
-SubTrackr includes a [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) server that allows AI assistants like Claude to read and manage your subscriptions via natural language.
+SubTrackr includes a [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) server that allows AI assistants like Claude to read and manage your subscriptions via natural language. It runs as a local binary over stdio, or remotely over streamable HTTP with API key authentication for agents on other machines.
 
 ### Available Tools
 
@@ -612,6 +612,49 @@ Add to your Claude Desktop (`claude_desktop_config.json`) or Claude Code (`.clau
     }
   }
 }
+```
+
+#### Remote (Streamable HTTP)
+
+The same binary can also serve the streamable HTTP transport, so AI agents on other machines can reach it over a URL instead of a local binary:
+
+```bash
+DATABASE_PATH=/path/to/subtrackr.db ./subtrackr-mcp --transport http --port 8081
+```
+
+The endpoint is `http://<host>:8081/mcp`. Every request must authenticate with an API key — the same keys the REST API uses, created in the web UI under Settings → API Keys. Send it as `Authorization: Bearer <key>` (recommended) or `X-API-Key: <key>`, exactly like the REST API. The port also serves an unauthenticated `GET /healthz` for container health checks.
+
+Add it to Claude Code:
+
+```bash
+claude mcp add --transport http subtrackr http://your-server:8081/mcp --header "Authorization: Bearer sk_your_api_key_here"
+```
+
+Or any MCP client that takes a JSON configuration:
+
+```json
+{
+  "mcpServers": {
+    "subtrackr": {
+      "type": "http",
+      "url": "http://your-server:8081/mcp",
+      "headers": {
+        "Authorization": "Bearer sk_your_api_key_here"
+      }
+    }
+  }
+}
+```
+
+The tools are identical to the stdio server's; only the transport differs.
+
+In Docker, run a second container from the same image alongside the web server, sharing the data volume:
+
+```bash
+docker run -d --name subtrackr-mcp -p 8081:8081 \
+  -v subtrackr_data:/app/data \
+  ghcr.io/bscott/subtrackr:latest \
+  /app/subtrackr-mcp --transport http --port 8081
 ```
 
 #### Docker
