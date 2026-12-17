@@ -2,7 +2,7 @@
     {{if .Subscriptions}}
     <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
         <thead class="bg-gray-50 dark:bg-gray-800">
-            <tr>
+            <tr class="[background:inherit]">
                 <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                     <button type="button" data-sort-field="name" aria-pressed="false"
                         class="flex items-center space-x-1 hover:text-gray-700 dark:hover:text-gray-200 transition-colors">
@@ -63,14 +63,14 @@
                         <span data-sort-priority class="hidden text-[10px] font-semibold text-primary dark:text-primary-light"></span>
                     </button>
                 </th>
-                <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                    Actions
+                <th scope="col" data-actions-column class="sticky right-0 [background:inherit] px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                    {{t $.Lang "subscriptions.actions"}}
                 </th>
             </tr>
         </thead>
         <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
             {{range .Subscriptions}}
-            <tr data-search-name="{{.Name}}" data-search-text="{{.Name}} {{.Label}} {{.CustomerNumber}} {{.ContractNumber}}" class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors duration-150">
+            <tr data-search-name="{{.Name}}" data-search-text="{{.Name}} {{.Label}} {{.CustomerNumber}} {{.ContractNumber}}" class="[background:inherit] hover:bg-gray-50 dark:hover:bg-[#2b3544] transition-colors duration-150">
                 <td class="px-6 py-4 whitespace-nowrap">
                     <div class="flex items-center">
                         {{if .IconURL}}
@@ -173,7 +173,7 @@
                     <div data-to-cancel-paused class="whitespace-normal max-w-48 text-xs text-amber-700 dark:text-amber-300">{{t $.Lang "subscriptions.to_cancel_paused"}}</div>
                     {{end}}
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                <td data-actions-column class="sticky right-0 [background:inherit] px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                     <div class="flex items-center justify-end space-x-2">
                         {{if .Notes}}
                         <div class="relative group">
