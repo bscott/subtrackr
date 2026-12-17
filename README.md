@@ -143,6 +143,7 @@ Themes persist across all pages and are saved per user. Change themes anytime fr
 ## ✨ What's New
 
 ### v0.8.2
+- **Subscription list buttons stay in view**: the edit, duplicate and delete buttons no longer slide off screen when long names or translated headers make the list wider than the page (#176).
 - **Arabic**: choose العربية in **Settings → Appearance → Language**. Thanks to @A-AL-ANAZI. The layout is still left to right; right-to-left layout is planned.
 
 ### v0.8.1
