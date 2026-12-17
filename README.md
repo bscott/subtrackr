@@ -142,6 +142,10 @@ Themes persist across all pages and are saved per user. Change themes anytime fr
 
 ## ✨ What's New
 
+### v0.8.2
+- **Subscription list buttons stay in view**: the edit, duplicate and delete buttons no longer slide off screen when long names or translated headers make the list wider than the page (#176).
+- **Arabic**: choose العربية in **Settings → Appearance → Language**. Thanks to @A-AL-ANAZI. The layout is still left to right; right-to-left layout is planned.
+
 ### v0.8.1
 - **Styling works without internet access**: the stylesheet is now built into SubTrackr instead of loaded from the Tailwind CDN, so pages no longer show up unstyled when that CDN is slow, down or blocked by an ad blocker, DNS filter or firewall.
 - **Quieter login warning**: it now shows only on the dashboard and Settings, not on every page. Choose "Don't show again" on the warning, or use the switch in **Settings → Security**, to turn it off. See [Login and authentication](#-login-and-authentication).
