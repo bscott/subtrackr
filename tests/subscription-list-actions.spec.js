@@ -75,7 +75,9 @@ test.describe('subscription list actions column', () => {
         }
         expect(await paint(cell), `${theme}: cell matches its row`).toEqual(await paint(tr));
 
+        // The row fades its hover colour in over 150 ms, so compare once it has settled.
         await tr.locator('td').first().hover();
+        await tr.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
         const hovered = await paint(tr);
         expect(opaque(await paint(cell)), `${theme}: hovered cell is opaque`).toBe(true);
         expect(await paint(cell), `${theme}: hovered cell matches its row`).toEqual(hovered);
