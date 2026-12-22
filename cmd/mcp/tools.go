@@ -17,9 +17,6 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// newMCPServer builds the MCP server with every tool registered. Both the
-// stdio and the streamable HTTP transport serve this server, so their
-// functionality is identical; only the transport differs.
 func newMCPServer(subscriptionService *service.SubscriptionService, settingsService *service.SettingsService, currencyService *service.CurrencyService) *mcp.Server {
 	server := mcp.NewServer(
 		&mcp.Implementation{Name: "subtrackr", Version: version.GetVersion()},

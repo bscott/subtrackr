@@ -576,7 +576,7 @@ The response also carries currency conversion details (`conversion_complete`, `c
 
 ## 🤖 MCP Server (AI Integration)
 
-SubTrackr includes a [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) server that allows AI assistants like Claude to read and manage your subscriptions via natural language. It runs as a local binary over stdio, or remotely over streamable HTTP with API key authentication for agents on other machines.
+SubTrackr includes a [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) server that allows AI assistants like Claude to read and manage your subscriptions via natural language.
 
 ### Available Tools
 
@@ -622,7 +622,7 @@ The same binary can also serve the streamable HTTP transport, so AI agents on ot
 DATABASE_PATH=/path/to/subtrackr.db ./subtrackr-mcp --transport http --port 8081
 ```
 
-The endpoint is `http://<host>:8081/mcp`. Every request must authenticate with an API key — the same keys the REST API uses, created in the web UI under Settings → API Keys. Send it as `Authorization: Bearer <key>` (recommended) or `X-API-Key: <key>`, exactly like the REST API. The port also serves an unauthenticated `GET /healthz` for container health checks.
+The endpoint is `http://<host>:8081/mcp`. Every request must authenticate with an API key — the same keys the REST API uses, created in the web UI under Settings → API Keys — sent as `Authorization: Bearer <key>`, the header MCP clients use for HTTP transports.
 
 Add it to Claude Code:
 
@@ -646,7 +646,7 @@ Or any MCP client that takes a JSON configuration:
 }
 ```
 
-The tools are identical to the stdio server's; only the transport differs.
+The tools are identical to the stdio server's, only the transport differs.
 
 In Docker, run a second container from the same image alongside the web server, sharing the data volume:
 
@@ -750,4 +750,4 @@ This project is licensed under the GNU Affero General Public License v3.0 (AGPL-
 
 ---
 
-Made with ❤️ by me and Vibing 
+Made with ❤️ by me and Vibing

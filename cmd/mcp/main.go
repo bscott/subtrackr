@@ -50,7 +50,7 @@ func main() {
 			log.Fatal(err)
 		}
 	case "http":
-		if err := serveStreamableHTTP(db, server, settingsService, *port); err != nil {
+		if err := serveStreamableHTTP(server, settingsService, *port); err != nil {
 			log.Fatal(err)
 		}
 	}

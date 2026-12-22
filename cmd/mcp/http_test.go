@@ -72,14 +72,13 @@ func TestMCPServerOverStreamableHTTP(t *testing.T) {
 	})
 
 	endpoint := fmt.Sprintf("http://127.0.0.1:%d/mcp", port)
-	waitForHTTPServer(t, fmt.Sprintf("http://127.0.0.1:%d/healthz", port), &stderr)
+	waitForHTTPServer(t, fmt.Sprintf("http://127.0.0.1:%d/mcp", port), &stderr)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
-	// The same headers the public REST API accepts, and the same rejections:
-	// no key, a wrong Bearer key and a wrong X-API-Key each fail with 401
-	// before the MCP handler runs.
+	// Rejections: no key and a wrong Bearer key each fail with 401 before
+	// the MCP handler runs.
 	postInitialize := func() *http.Request {
 		req, err := http.NewRequest(http.MethodPost, endpoint, strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"raw","version":"test"}}}`))
 		require.NoError(t, err)
@@ -94,7 +93,6 @@ func TestMCPServerOverStreamableHTTP(t *testing.T) {
 	}{
 		{"no key", func(*http.Request) {}, "API key required"},
 		{"wrong bearer key", func(r *http.Request) { r.Header.Set("Authorization", "Bearer not-the-key") }, "Invalid API key"},
-		{"wrong X-API-Key", func(r *http.Request) { r.Header.Set("X-API-Key", "not-the-key") }, "Invalid API key"},
 	} {
 		req := postInitialize()
 		tc.header(req)
@@ -228,7 +226,10 @@ func (t bearerTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 // waitForHTTPServer polls url until the server answers, so the test does not
-// race the process it just started.
+// race the process it just started. Any HTTP response counts as ready: while
+// the port is not bound yet the request fails with a connection error, and
+// once the server is up the unauthenticated probe gets its 401 from the auth
+// middleware.
 func waitForHTTPServer(t *testing.T, url string, stderr *lockedBuffer) {
 	t.Helper()
 	deadline := time.Now().Add(10 * time.Second)
@@ -236,9 +237,7 @@ func waitForHTTPServer(t *testing.T, url string, stderr *lockedBuffer) {
 		resp, err := http.Get(url)
 		if err == nil {
 			_ = resp.Body.Close()
-			if resp.StatusCode == http.StatusOK {
-				return
-			}
+			return
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
