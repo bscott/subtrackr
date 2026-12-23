@@ -7,7 +7,7 @@ SubTrackr is a self-hosted subscription management application built with Go and
 ## Architecture
 
 ### Tech Stack
-- **Backend**: Go 1.24 with the Gin web framework
+- **Backend**: Go 1.26 with the Gin web framework
 - **Database**: SQLite (GORM)
 - **Frontend**: HTMX 4 and Tailwind CSS 3, both served locally (no CDN); html/template with i18n strings in `web/locales/`
 - **Deployment**: Docker & Docker Compose
@@ -240,6 +240,18 @@ Before committing, run the code review agent:
 - Verify security concerns
 - Ensure best practices
 
+Scan for known vulnerabilities in code we call, and update the affected modules:
+
+```bash
+go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+```
+
+If an update raises the `go` line in `go.mod`, raise the Go version in
+`Dockerfile`, `.oss-scanner/Dockerfile`, the workflows, `README.md` and this
+file too: the golang images do not download a newer toolchain.
+
+Add the release to "What's New" in `README.md`, in the same branch.
+
 #### 5. Commit and Push
 
 ```bash
@@ -348,6 +360,13 @@ gh release view vX.Y.Z
 ```
 
 Publishing creates the version tag at `$RELEASE_SHA`, which triggers a second Docker build for the same source commit. It publishes the semver image tag without the leading `v` (for example, `:0.6.5`) and `:latest`.
+
+That build is separate from the one verified in step 9, and it is the one users pull. Wait for it to succeed before announcing the release or telling reporters it is out:
+
+```bash
+RUN_ID=$(gh run list --workflow=docker-publish.yml --branch vX.Y.Z --limit 1 --json databaseId --jq '.[0].databaseId')
+gh run watch "$RUN_ID" --exit-status
+```
 
 ### Git Commit Guidelines
 
