@@ -18,7 +18,7 @@ SubTrackr is a self-hosted subscription management application built with Go and
 subtrackr/
 ├── cmd/
 │   ├── server/          # Main server entry point
-│   ├── mcp/             # MCP server (stdio) for AI assistants
+│   ├── mcp/             # MCP server (stdio and streamable HTTP) for AI assistants
 │   └── migrate-dates/   # Opt-in switch of subscriptions to v2 date calculation (not in the Docker image)
 ├── internal/
 │   ├── apidocs/         # OpenAPI spec served at /api/v1/openapi.json
