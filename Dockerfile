@@ -1,5 +1,6 @@
 # Build stage
-FROM golang:1.24 AS builder
+# Same Debian release as the final stage, so the cgo binaries find their glibc
+FROM golang:1.26-bookworm AS builder
 
 # Install build dependencies
 RUN apt-get update && apt-get install -y \
