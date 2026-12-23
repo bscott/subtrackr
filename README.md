@@ -3,7 +3,7 @@
 A self-hosted subscription management application built with Go and HTMX. Track your subscriptions, visualize spending, and get renewal reminders.
 
 ![Version](https://img.shields.io/github/v/release/bscott/subtrackr?logo=github&label=version)
-![Go Version](https://img.shields.io/badge/go-%3E%3D1.24-00ADD8)
+![Go Version](https://img.shields.io/badge/go-%3E%3D1.26-00ADD8)
 ![License](https://img.shields.io/badge/license-AGPL--3.0-green)
 
 ## 🚀 Features
@@ -141,6 +141,9 @@ Personalize your SubTrackr experience with 5 beautiful themes:
 Themes persist across all pages and are saved per user. Change themes anytime from Settings → Appearance.
 
 ## ✨ What's New
+
+### v0.9.0
+- **MCP over HTTP**: `subtrackr-mcp --transport http` lets AI agents on other machines connect to SubTrackr with an API key. stdio stays the default. Thanks to @thibmaek. See [Remote (Streamable HTTP)](#remote-streamable-http).
 
 ### v0.8.2
 - **Subscription list buttons stay in view**: the edit, duplicate and delete buttons no longer slide off screen when long names or translated headers make the list wider than the page (#176).
@@ -624,6 +627,8 @@ DATABASE_PATH=/path/to/subtrackr.db ./subtrackr-mcp --transport http --port 8081
 
 The endpoint is `http://<host>:8081/mcp`. Every request must authenticate with an API key — the same keys the REST API uses, created in the web UI under Settings → API Keys — sent as `Authorization: Bearer <key>`, the header MCP clients use for HTTP transports.
 
+The key gives full access to your subscriptions and is sent with every request, so over plain `http` anyone on the path can read it. Use plain `http` only on a private network or VPN; anywhere else, put the endpoint behind a reverse proxy with HTTPS and use its `https://` URL below.
+
 Add it to Claude Code:
 
 ```bash
@@ -648,11 +653,12 @@ Or any MCP client that takes a JSON configuration:
 
 The tools are identical to the stdio server's, only the transport differs.
 
-In Docker, run a second container from the same image alongside the web server, sharing the data volume:
+In Docker, run a second container from the same image alongside the web server. Mount the **same data directory or volume** the web server uses (`./data` in the [Quick Start](#-quick-start)); with any other one the server starts on an empty database and rejects every API key. The health check option replaces the image's own, which checks the web server's port:
 
 ```bash
 docker run -d --name subtrackr-mcp -p 8081:8081 \
-  -v subtrackr_data:/app/data \
+  -v $(pwd)/data:/app/data \
+  --health-cmd 'curl -s -o /dev/null http://localhost:8081/mcp' \
   ghcr.io/bscott/subtrackr:latest \
   /app/subtrackr-mcp --transport http --port 8081
 ```
@@ -685,7 +691,7 @@ The MCP server shares the same SQLite database as the web server, so changes mad
 
 ### Prerequisites
 
-- Go 1.21+
+- Go 1.26+
 - Docker (optional)
 
 ### Local Development

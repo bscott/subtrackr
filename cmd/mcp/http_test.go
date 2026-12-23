@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -28,8 +29,7 @@ import (
 // TestMCPServerOverStreamableHTTP builds the real subtrackr-mcp binary and
 // drives it the way a remote MCP client would: over streamable HTTP,
 // authenticating with an API key. It checks that requests without a key and
-// with a wrong key are rejected on both headers the REST API accepts, that
-// a valid key reaches the same tools as the stdio transport, and that a
+// with a wrong key are rejected, that a valid key reaches the same tools as the stdio transport, and that a
 // create/get/update/stats/delete cycle works over the wire.
 func TestMCPServerOverStreamableHTTP(t *testing.T) {
 	if testing.Short() {
@@ -190,6 +190,61 @@ func TestMCPServerOverStreamableHTTP(t *testing.T) {
 	require.NoError(t, db.Where("key = ?", apiKey).First(&stored).Error)
 	require.Positive(t, stored.UsageCount)
 	require.NotNil(t, stored.LastUsed)
+}
+
+// TestHTTPServerBehaviour covers what the client round trip above does not:
+// requests as a reverse proxy or a hand-written client sends them, that no
+// session outlives its request, and that slow connections are cut off.
+func TestHTTPServerBehaviour(t *testing.T) {
+	db, err := database.Initialize(filepath.Join(t.TempDir(), "mcp-http.db"))
+	require.NoError(t, err)
+	require.NoError(t, database.RunMigrations(db))
+	sqlDB, err := db.DB()
+	require.NoError(t, err)
+	t.Cleanup(func() { sqlDB.Close() })
+	const apiKey = "sk_subtrackr_mcp_http_test"
+	settingsService := service.NewSettingsService(repository.NewSettingsRepository(db))
+	_, err = settingsService.CreateAPIKey("MCP HTTP test", apiKey)
+	require.NoError(t, err)
+
+	httpServer := newHTTPServer(newMCPServer(nil, settingsService, nil), settingsService, 0)
+	require.Positive(t, httpServer.ReadHeaderTimeout)
+	require.Positive(t, httpServer.ReadTimeout)
+	require.Positive(t, httpServer.IdleTimeout)
+	ts := httptest.NewServer(httpServer.Handler)
+	t.Cleanup(ts.Close)
+
+	do := func(method, authorization, host, body string) (int, string) {
+		t.Helper()
+		req, err := http.NewRequest(method, ts.URL+"/mcp", strings.NewReader(body))
+		require.NoError(t, err)
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", "application/json, text/event-stream")
+		req.Header.Set("Authorization", authorization)
+		if host != "" {
+			req.Host = host
+		}
+		resp, err := http.DefaultClient.Do(req)
+		require.NoError(t, err)
+		defer resp.Body.Close()
+		raw, err := io.ReadAll(resp.Body)
+		require.NoError(t, err)
+		return resp.StatusCode, string(raw)
+	}
+	const listTools = `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`
+
+	status, body := do(http.MethodPost, "bearer "+apiKey, "", listTools)
+	require.Equal(t, http.StatusOK, status, "lowercase scheme: %s", body)
+	require.Contains(t, body, "list_subscriptions", "tools work without a stored session")
+
+	status, body = do(http.MethodPost, "Bearer "+apiKey, "subs.example.com", listTools)
+	require.Equal(t, http.StatusOK, status, "proxied Host over loopback: %s", body)
+
+	status, body = do(http.MethodPost, "Basic "+apiKey, "", listTools)
+	require.Equal(t, http.StatusUnauthorized, status, "other schemes are refused: %s", body)
+
+	status, _ = do(http.MethodGet, "Bearer "+apiKey, "", "")
+	require.Equal(t, http.StatusMethodNotAllowed, status, "no standing stream to keep a session open")
 }
 
 // TestUnknownTransportIsRejected pins the flag contract: an unknown
