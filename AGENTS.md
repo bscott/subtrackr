@@ -246,6 +246,9 @@ Scan for known vulnerabilities in code we call, and update the affected modules:
 go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 ```
 
+CI runs the same scan (`govulncheck.yml`) weekly on main and on pull requests
+that change `go.mod` or `go.sum`.
+
 If an update raises the `go` line in `go.mod`, raise the Go version in
 `Dockerfile`, `.oss-scanner/Dockerfile`, the workflows, `README.md` and this
 file too: the golang images do not download a newer toolchain.
