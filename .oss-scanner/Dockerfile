@@ -1,6 +1,6 @@
 # Build environment for Anthropic's OSS Scanner. The scanner supplies the SubTrackr checkout as the build
 # context and expects it, built, at /src. Network is available only while this file builds.
-FROM golang:1.24-bookworm
+FROM golang:1.26-bookworm
 
 ENV DEBIAN_FRONTEND=noninteractive \
     CGO_ENABLED=1 \
