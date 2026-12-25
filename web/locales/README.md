@@ -10,6 +10,7 @@ Currently shipped:
 - `de.json` — Deutsch
 - `nl.json` — Nederlands
 - `zh.json` — 中文
+- `zh-TW.json` — 繁體中文（台灣）
 - `ar.json` — العربية
 
 ## Translation quality note
