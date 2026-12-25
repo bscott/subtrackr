@@ -264,6 +264,19 @@ func (h *SubscriptionHandler) fetchAndSetLogo(subscription *models.Subscription)
 	}
 }
 
+// customIconURL returns the icon to show in the form. An icon that was derived
+// from the subscription's URL is reported as empty: posting it back would pin it,
+// and it would no longer follow a change of the URL.
+func (h *SubscriptionHandler) customIconURL(subscription *models.Subscription) string {
+	if subscription == nil {
+		return ""
+	}
+	if automatic, err := h.logoService.FetchLogoFromURL(subscription.URL); err == nil && automatic == subscription.IconURL {
+		return ""
+	}
+	return subscription.IconURL
+}
+
 func parseScheduleInterval(s string) int {
 	if s == "" {
 		return 1
@@ -1011,7 +1024,7 @@ func (h *SubscriptionHandler) CreateSubscription(c *gin.Context) {
 		return
 	}
 	subscription.URL = c.PostForm("url")
-	subscription.IconURL = c.PostForm("icon_url")
+	subscription.IconURL = strings.TrimSpace(c.PostForm("icon_url"))
 	subscription.Notes = c.PostForm("notes")
 	subscription.Usage = c.PostForm("usage")
 
@@ -1239,8 +1252,9 @@ func (h *SubscriptionHandler) UpdateSubscription(c *gin.Context) {
 	}
 	urlChanged := existing.URL != oldURL
 
-	if val, ok := c.GetPostForm("icon_url"); ok && val != "" {
-		existing.IconURL = val
+	if val, ok := c.GetPostForm("icon_url"); ok {
+		// Empty means the automatic logo, which is looked up again below.
+		existing.IconURL = strings.TrimSpace(val)
 	} else if urlChanged {
 		// URL changed but no explicit icon — re-fetch
 		existing.IconURL = ""
@@ -1451,6 +1465,7 @@ func (h *SubscriptionHandler) GetSubscriptionForm(c *gin.Context) {
 		"Currencies":     availableCurrencies,
 		"ExtraCurrency":  extraCurrency,
 		"TagsCSV":        tagsCSV,
+		"CustomIconURL":  h.customIconURL(subscription),
 		"Lang":           h.activeLang(),
 	})
 }

@@ -833,7 +833,8 @@
             "description": "Service URL. When `icon_url` is empty the server tries to fetch a logo for it."
           },
           "icon_url": {
-            "type": "string"
+            "type": "string",
+            "description": "Address of the logo, absolute or a path on this server. An empty string selects the logo derived from `url`."
           },
           "notes": {
             "type": "string"

@@ -137,6 +137,7 @@
   "form.minimum_term_end_help": "合同最早可以结束的日期，例如开始后 24 个月。在此之前，取消截止日期从该日期而不是下一次续订日期倒推。如果没有最短期限，请留空。",
   "form.url": "网址",
   "form.icon_url": "图标网址",
+  "form.icon_url_placeholder": "留空则使用网站图标",
   "form.notes": "备注",
   "form.usage": "使用频率",
   "form.usage_high": "高",
