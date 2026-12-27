@@ -145,6 +145,7 @@
   "form.minimum_term_end_help": "The first date the contract can end, such as 24 months after the start. Until then the cancel-by deadline counts back from this date instead of the next renewal. Leave empty if there is no minimum term.",
   "form.url": "URL",
   "form.icon_url": "Icon URL",
+  "form.icon_url_placeholder": "Leave empty to use the website's icon",
   "form.notes": "Notes",
   "form.usage": "Usage",
   "form.usage_high": "High",

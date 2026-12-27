@@ -10,6 +10,7 @@ import (
 	"log"
 	"math"
 	"net/http"
+	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -264,6 +265,16 @@ func (h *SubscriptionHandler) fetchAndSetLogo(subscription *models.Subscription)
 	}
 }
 
+// customIconURL returns the icon to show in the form. An automatic icon, even one
+// left over from a former URL, is reported as empty: posting it back would pin it,
+// and it would no longer follow a change of the URL.
+func (h *SubscriptionHandler) customIconURL(subscription *models.Subscription) string {
+	if subscription == nil || h.logoService.IsAutomaticLogo(subscription.IconURL) {
+		return ""
+	}
+	return subscription.IconURL
+}
+
 func parseScheduleInterval(s string) int {
 	if s == "" {
 		return 1
@@ -405,6 +416,21 @@ func canonicalChoice(value string, allowed []string) (string, bool) {
 	return value, false
 }
 
+const invalidIconURLMessage = "Icon URL must start with http:// or https://, or be a path on this server starting with /."
+
+// validIconURL reports whether an icon address is an absolute http(s) URL or a
+// path on this server. Browsers take //host and /\host for another server.
+func validIconURL(icon string) bool {
+	parsed, err := url.Parse(icon)
+	if err != nil {
+		return false
+	}
+	if parsed.Scheme == "http" || parsed.Scheme == "https" {
+		return parsed.Hostname() != ""
+	}
+	return strings.HasPrefix(icon, "/") && !strings.HasPrefix(icon, "//") && !strings.HasPrefix(icon, `/\`)
+}
+
 // validateSubscriptionInput checks, and spells as the form does, the fields a
 // request set. checked reports whether a field was part of the request, so an
 // update that leaves a field out is not refused over a value stored before
@@ -428,6 +454,9 @@ func validateSubscriptionInput(sub *models.Subscription, checked func(field stri
 		if sub.Usage, ok = canonicalChoice(sub.Usage, validUsages); !ok {
 			return "Usage must be one of " + strings.Join(validUsages, ", ") + ", or empty."
 		}
+	}
+	if checked("icon_url") && sub.IconURL != "" && !validIconURL(sub.IconURL) {
+		return invalidIconURLMessage
 	}
 	return ""
 }
@@ -1011,7 +1040,7 @@ func (h *SubscriptionHandler) CreateSubscription(c *gin.Context) {
 		return
 	}
 	subscription.URL = c.PostForm("url")
-	subscription.IconURL = c.PostForm("icon_url")
+	subscription.IconURL = strings.TrimSpace(c.PostForm("icon_url"))
 	subscription.Notes = c.PostForm("notes")
 	subscription.Usage = c.PostForm("usage")
 
@@ -1174,9 +1203,9 @@ func (h *SubscriptionHandler) UpdateSubscription(c *gin.Context) {
 	wasHighCost := h.isHighCostWithCurrency(existing)
 
 	termBefore, startBefore := existing.MinimumTermEnd, existing.StartDate
-	// The edit form posts every field back. A schedule, status or usage stored
+	// The edit form posts every field back. A schedule, status, usage or icon stored
 	// before validation existed is only checked once the request changes it.
-	storedChoices := map[string]string{"schedule": existing.Schedule, "status": existing.Status, "usage": existing.Usage}
+	storedValues := map[string]string{"schedule": existing.Schedule, "status": existing.Status, "usage": existing.Usage, "icon_url": existing.IconURL}
 
 	// Merge form data: only update fields that were actually submitted
 	if val, ok := c.GetPostForm("name"); ok {
@@ -1239,8 +1268,9 @@ func (h *SubscriptionHandler) UpdateSubscription(c *gin.Context) {
 	}
 	urlChanged := existing.URL != oldURL
 
-	if val, ok := c.GetPostForm("icon_url"); ok && val != "" {
-		existing.IconURL = val
+	if val, ok := c.GetPostForm("icon_url"); ok {
+		// Empty means the automatic logo, which is looked up again below.
+		existing.IconURL = strings.TrimSpace(val)
 	} else if urlChanged {
 		// URL changed but no explicit icon — re-fetch
 		existing.IconURL = ""
@@ -1268,7 +1298,7 @@ func (h *SubscriptionHandler) UpdateSubscription(c *gin.Context) {
 	}
 	if msg := validateSubscriptionInput(existing, func(field string) bool {
 		val, posted := c.GetPostForm(field)
-		if stored, isChoice := storedChoices[field]; isChoice {
+		if stored, ok := storedValues[field]; ok {
 			return posted && val != stored
 		}
 		return posted
@@ -1451,6 +1481,7 @@ func (h *SubscriptionHandler) GetSubscriptionForm(c *gin.Context) {
 		"Currencies":     availableCurrencies,
 		"ExtraCurrency":  extraCurrency,
 		"TagsCSV":        tagsCSV,
+		"CustomIconURL":  h.customIconURL(subscription),
 		"Lang":           h.activeLang(),
 	})
 }

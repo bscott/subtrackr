@@ -145,6 +145,7 @@
   "form.minimum_term_end_help": "La primera fecha en que puede terminar el contrato, por ejemplo 24 meses después del inicio. Hasta entonces, la fecha límite para cancelar se cuenta desde esta fecha en lugar de la próxima renovación. Déjalo vacío si no hay permanencia mínima.",
   "form.url": "URL",
   "form.icon_url": "URL del icono",
+  "form.icon_url_placeholder": "Déjalo vacío para usar el icono del sitio web",
   "form.notes": "Notas",
   "form.usage": "Uso",
   "form.usage_high": "Alto",

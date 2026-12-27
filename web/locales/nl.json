@@ -145,6 +145,7 @@
   "form.minimum_term_end_help": "De eerste datum waarop het contract kan eindigen, bijvoorbeeld 24 maanden na de start. Tot dan telt de uiterste opzegdatum terug vanaf deze datum in plaats van de volgende verlenging. Laat leeg als er geen minimale looptijd is.",
   "form.url": "URL",
   "form.icon_url": "Icoon-URL",
+  "form.icon_url_placeholder": "Laat leeg om het icoon van de website te gebruiken",
   "form.notes": "Notities",
   "form.usage": "Gebruik",
   "form.usage_high": "Hoog",

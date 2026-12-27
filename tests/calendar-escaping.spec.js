@@ -21,7 +21,7 @@ test('calendar shows subscription names as text, not markup', async ({ page, req
 test('calendar escapes subscription icon URLs', async ({ page, request }) => {
   const renewal = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000);
   const subscription = await seedSubscription(request, {
-    icon_url: '"><img src=x onerror="window.__iconXSS=1">',
+    icon_url: '/"><img src=x onerror="window.__iconXSS=1">',
     renewal_date: renewal.toISOString().slice(0, 10),
   });
   try {

@@ -145,6 +145,7 @@
   "form.minimum_term_end_help": "Das erste Datum, zu dem der Vertrag enden kann, z. B. 24 Monate nach Beginn. Bis dahin wird der Kündigungsstichtag ab diesem Datum statt ab der nächsten Verlängerung berechnet. Leer lassen, wenn es keine Mindestlaufzeit gibt.",
   "form.url": "URL",
   "form.icon_url": "Icon-URL",
+  "form.icon_url_placeholder": "Leer lassen für das Icon der Website",
   "form.notes": "Notizen",
   "form.usage": "Nutzung",
   "form.usage_high": "Hoch",
