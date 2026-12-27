@@ -66,6 +66,14 @@ func TestSubscriptionForm_IconURL(t *testing.T) {
 		"an automatic icon is not offered as a custom one")
 	assert.Contains(t, iconInput(fmt.Sprintf("/form/subscription/%d", custom.ID)), `value="`+customIcon+`"`)
 
+	// The MCP server changes the URL without looking the icon up again.
+	automatic.URL = "https://example.org"
+	stale, err := subs.Update(automatic.ID, &automatic)
+	require.NoError(t, err)
+	require.Equal(t, automaticIcon(t, "https://example.com"), stale.IconURL)
+	assert.Contains(t, iconInput(fmt.Sprintf("/form/subscription/%d", stale.ID)), `value=""`,
+		"the automatic icon of a former URL is not offered as a custom one")
+
 	stored, err := subs.GetByID(custom.ID)
 	require.NoError(t, err)
 	assert.Equal(t, customIcon, stored.IconURL)
@@ -95,4 +103,60 @@ func TestUpdateSubscription_IconURL(t *testing.T) {
 			assert.Equal(t, tt.wantIconURL, updated.IconURL)
 		})
 	}
+}
+
+func TestSubscriptionIconURL_InvalidValuesAreRejected(t *testing.T) {
+	_, router, subs := newContractDetailsHandler(t)
+	router.SetHTMLTemplate(template.Must(template.New("form-errors.html").Parse(`{{.Error}}`)))
+	created := createViaForm(t, router, "icon_url="+url.QueryEscape(customIcon))
+	paths := map[string]string{
+		http.MethodPost: "/api/subscriptions",
+		http.MethodPut:  fmt.Sprintf("/api/subscriptions/%d", created.ID),
+	}
+	for _, invalid := range []string{
+		"logo.png", "static/logo.png", "example.com/logo.png", "javascript:alert(1)", "data:image/png;base64,AAAA",
+		"ftp://example.com/logo.png", "//example.com/logo.png", `/\example.com/logo.png`, "/\t/example.com/logo.png",
+		"https://", "https:logo.png", "https://exa mple.com/logo.png",
+	} {
+		for method, path := range paths {
+			values := url.Values{"name": {"S"}, "cost": {"5"}, "notes": {"changed"}, "icon_url": {invalid}}
+			req := httptest.NewRequest(method, path, strings.NewReader(values.Encode()))
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			req.Header.Set("HX-Request", "true")
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+			assert.Equal(t, http.StatusBadRequest, rec.Code, "%s %q", method, invalid)
+			assert.Equal(t, "#form-errors", rec.Header().Get("HX-Retarget"), "%s %q", method, invalid)
+			assert.Contains(t, rec.Body.String(), "Icon URL must start with", "%s %q", method, invalid)
+		}
+	}
+	all, err := subs.GetAll()
+	require.NoError(t, err)
+	require.Len(t, all, 1, "a rejected create stores nothing")
+	assert.Equal(t, customIcon, all[0].IconURL)
+	assert.Empty(t, all[0].Notes, "a rejected update changes nothing")
+}
+
+func TestSubscriptionIconURL_ValidValuesAreStored(t *testing.T) {
+	_, router, subs := newContractDetailsHandler(t)
+	created := createViaForm(t, router, "")
+	for _, valid := range []string{
+		"http://example.com/logo.png", "https://example.com:8443/logo.png?v=2", "HTTPS://example.com/logo.png",
+		"/static/logos/example.png", "/static/logos/my logo.png",
+	} {
+		updated := updateIconForm(t, router, subs, created.ID, url.Values{"icon_url": {valid}})
+		assert.Equal(t, valid, updated.IconURL)
+	}
+}
+
+func TestUpdateSubscription_KeepsIconStoredBeforeValidation(t *testing.T) {
+	_, router, subs := newContractDetailsHandler(t)
+	created := createViaForm(t, router, "")
+	created.IconURL = "logo.png"
+	_, err := subs.Update(created.ID, &created)
+	require.NoError(t, err)
+
+	updated := updateIconForm(t, router, subs, created.ID, url.Values{"notes": {"changed"}, "icon_url": {"logo.png"}})
+	assert.Equal(t, "changed", updated.Notes, "an unchanged icon does not block other edits")
+	assert.Equal(t, "logo.png", updated.IconURL)
 }

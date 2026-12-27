@@ -8,6 +8,9 @@ import (
 	"time"
 )
 
+// googleFaviconPrefix starts every address FetchLogoFromURL returns.
+const googleFaviconPrefix = "https://www.google.com/s2/favicons?"
+
 // LogoService handles fetching logos/icons for subscriptions
 type LogoService struct {
 	httpClient *http.Client
@@ -58,8 +61,13 @@ func (s *LogoService) FetchLogoFromURL(websiteURL string) (string, error) {
 	domain = strings.TrimSuffix(domain, "/")
 
 	// Try Google's favicon service first (most reliable)
-	faviconURL := fmt.Sprintf("https://www.google.com/s2/favicons?domain=%s&sz=64", url.QueryEscape(domain))
+	faviconURL := fmt.Sprintf(googleFaviconPrefix+"domain=%s&sz=64", url.QueryEscape(domain))
 
 	return faviconURL, nil
 }
 
+// IsAutomaticLogo reports whether an icon address comes from the favicon
+// service, whichever website it was derived from.
+func (s *LogoService) IsAutomaticLogo(iconURL string) bool {
+	return strings.HasPrefix(iconURL, googleFaviconPrefix)
+}

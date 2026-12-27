@@ -834,7 +834,7 @@
           },
           "icon_url": {
             "type": "string",
-            "description": "Address of the logo, absolute or a path on this server. An empty string selects the logo derived from `url`."
+            "description": "Address of the logo, absolute or a path on this server. An empty string selects the logo derived from `url`; a value that is neither an http(s) URL nor a path starting with `/` is rejected with 400."
           },
           "notes": {
             "type": "string"
