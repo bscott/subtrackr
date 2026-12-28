@@ -22,6 +22,7 @@ const pages = [
       de: ['Übersicht', 'Abonnements', 'Analyse', 'Monatliche Ausgaben', 'Jährliche Ausgaben', 'Aktive Abonnements', 'Monatliche Ersparnis'],
       nl: ['Dashboard', 'Abonnementen', 'Analyse', 'Maandelijkse uitgaven', 'Jaarlijkse uitgaven', 'Actieve abonnementen'],
       zh: ['仪表盘', '月度支出', '订阅'],
+      'zh-TW': ['儀表板', '每月支出', '訂閱'],
       ar: ['لوحة التحكم', 'الإنفاق الشهري', 'الاشتراكات النشطة'],
     },
     forbid: {
@@ -29,6 +30,7 @@ const pages = [
       de: ['Monthly Spend', 'Annual Spend', 'Active Subscriptions', 'Monthly Savings', 'Spending by Category', 'All Subscriptions'],
       nl: ['Monthly Spend', 'Annual Spend', 'Active Subscriptions', 'Monthly Savings', 'Spending by Category', 'All Subscriptions'],
       zh: ['Monthly Spend', 'Add Subscription'],
+      'zh-TW': ['Monthly Spend', 'Add Subscription'],
       ar: ['Monthly Spend', 'Add Subscription'],
     },
   },
@@ -39,6 +41,7 @@ const pages = [
       de: ['Abonnements', 'Abonnement hinzufügen', 'Abonnements durchsuchen...', 'Automatisch', 'Name', 'Kategorie', 'Kosten'],
       nl: ['Abonnementen', 'Abonnement toevoegen', 'Abonnementen zoeken...', 'Automatisch', 'Naam', 'Categorie', 'Kosten'],
       zh: ['订阅', '添加订阅', '搜索订阅...'],
+      'zh-TW': ['訂閱', '新增訂閱', '搜尋訂閱…'],
       ar: ['إضافة اشتراك', 'ابحث في الاشتراكات...'],
     },
     forbid: {
@@ -46,6 +49,7 @@ const pages = [
       de: ['Add Subscription', 'Renewal Date'],
       nl: ['Add Subscription', 'Renewal Date'],
       zh: ['Add Subscription', 'Search subscriptions'],
+      'zh-TW': ['Add Subscription', 'Search subscriptions'],
       ar: ['Add Subscription', 'Search subscriptions'],
     },
   },
@@ -56,6 +60,7 @@ const pages = [
       de: ['Abonnement hinzufügen', 'Name', 'Etikett', 'Tags', 'Geteilt mit', 'Frequenz', 'Kosten', 'Automatische Zahlung', 'Notizen'],
       nl: ['Abonnement toevoegen', 'Naam', 'Label', 'Tags', 'Gedeeld met', 'Frequentie', 'Kosten', 'Automatische betaling', 'Notities'],
       zh: ['添加订阅', '名称', '自动扣款'],
+      'zh-TW': ['新增訂閱', '名稱', '自動扣款'],
       ar: ['إضافة اشتراك', 'الاسم', 'دفع تلقائي'],
     },
     forbid: {
@@ -63,6 +68,7 @@ const pages = [
       de: ['Add Subscription', 'Shared with', 'Schedule *', 'Notes</label>'],
       nl: ['Add Subscription', 'Shared with', 'Schedule *', 'Notes</label>'],
       zh: ['Add Subscription', 'Automatic payment'],
+      'zh-TW': ['Add Subscription', 'Automatic payment'],
       ar: ['Add Subscription', 'Automatic payment'],
     },
   },
@@ -73,6 +79,7 @@ const pages = [
       de: ['Einstellungen', 'Erscheinungsbild', 'Sprache', 'E-Mail-Benachrichtigungen', 'SMTP-Konfiguration', 'Pushover-Benachrichtigungen', 'Verlängerungserinnerungen', 'Verbindung testen', 'Sicherheit', 'Kategorien', 'API-Schlüssel', 'Über SubTrackr', 'OIDC-Anmeldung aktivieren'],
       nl: ['Instellingen', 'Weergave', 'Taal', 'E-mailmeldingen', 'SMTP-configuratie', 'Pushover-meldingen', 'Verlengingsherinneringen', 'Verbinding testen', 'Beveiliging', 'Categorieën', 'API-sleutels', 'Over SubTrackr', 'OIDC-aanmelding inschakelen'],
       zh: ['设置', '外观', '安全', '启用 OIDC 登录'],
+      'zh-TW': ['設定', '外觀', '安全性', '啟用 OIDC 登入'],
       ar: ['الإعدادات', 'المظهر', 'الأمان', 'تفعيل تسجيل الدخول عبر OIDC'],
     },
     forbid: {
@@ -80,6 +87,7 @@ const pages = [
       de: ['Email Notifications', 'SMTP Configuration', 'Pushover Notifications', 'High Cost Alerts', 'High Cost Threshold', 'Test Connection', 'Save SMTP Settings', 'Get notified before subscriptions', 'Alert when adding'],
       nl: ['Email Notifications', 'SMTP Configuration', 'Pushover Notifications', 'High Cost Alerts', 'High Cost Threshold', 'Test Connection', 'Save SMTP Settings', 'Get notified before subscriptions', 'Alert when adding'],
       zh: ['Settings', 'Appearance', 'Enable OIDC login'],
+      'zh-TW': ['Settings', 'Appearance', 'Enable OIDC login'],
       ar: ['Settings', 'Appearance', 'Enable OIDC login'],
     },
   },
@@ -90,6 +98,7 @@ const pages = [
       de: ['Analyse', 'Monatliche Gesamtausgaben', 'Jährliche Gesamtausgaben', 'Kostenanalyse'],
       nl: ['Analyse', 'Totale maanduitgaven', 'Totale jaaruitgaven', 'Kostenanalyse'],
       zh: ['月度总支出', '费用分析'],
+      'zh-TW': ['每月總支出', '費用分析'],
       ar: ['إجمالي الإنفاق الشهري', 'تحليل التكلفة'],
     },
     forbid: {
@@ -97,6 +106,7 @@ const pages = [
       de: ['Total Monthly Spend', 'Total Annual Spend', 'Cost Analysis'],
       nl: ['Total Monthly Spend', 'Total Annual Spend', 'Cost Analysis'],
       zh: ['Total Monthly Spend', 'Cost Analysis'],
+      'zh-TW': ['Total Monthly Spend', 'Cost Analysis'],
       ar: ['Total Monthly Spend', 'Cost Analysis'],
     },
   },
@@ -107,6 +117,7 @@ const pages = [
       de: ['Heute'],
       nl: ['Vandaag'],
       zh: ['今天'],
+      'zh-TW': ['今天'],
       ar: ['اليوم'],
     },
     forbid: {
@@ -114,12 +125,13 @@ const pages = [
       de: [],
       nl: [],
       zh: [],
+      'zh-TW': [],
       ar: [],
     },
   },
 ];
 
-const languages = ['es', 'de', 'nl', 'zh', 'ar'];
+const languages = ['es', 'de', 'nl', 'zh', 'zh-TW', 'ar'];
 let seededSubscriptionID = null;
 let seededCategoryID = null;
 

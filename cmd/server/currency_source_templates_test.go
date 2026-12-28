@@ -93,7 +93,7 @@ func TestLocales_RateSourceKeysTranslatedEverywhere(t *testing.T) {
 	}
 	files, err := filepath.Glob("../../web/locales/*.json")
 	require.NoError(t, err)
-	require.Len(t, files, 6)
+	require.Len(t, files, 7)
 	var english map[string]string
 	for _, file := range files {
 		contents, err := os.ReadFile(file)

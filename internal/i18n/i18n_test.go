@@ -54,7 +54,7 @@ func TestShippedLocalesHaveMatchingKeys(t *testing.T) {
 	}
 
 	englishKeys := readKeys("en.json")
-	for _, name := range []string{"ar.json", "de.json", "es.json", "nl.json", "zh.json"} {
+	for _, name := range []string{"ar.json", "de.json", "es.json", "nl.json", "zh.json", "zh-TW.json"} {
 		assert.Equal(t, englishKeys, readKeys(name), name)
 	}
 }
