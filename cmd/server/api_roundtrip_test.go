@@ -139,7 +139,8 @@ func TestAPIGetThenPutUnchangedKeepsSubscription(t *testing.T) {
 		"start_date": "2025-03-14", "renewal_date": "2026-12-14", "cancellation_notice_days": 3,
 		"url": "https://netflix.com", "notes": "shared plan", "usage": "high",
 		"reminder_enabled": true, "autopay": true, "share_count": 2,
-		"tags": "streaming, family",
+		"tags":             "streaming, family",
+		"price_components": []map[string]any{{"label": "Unit price", "amount": 0.243, "unit": "kWh", "valid_from": "2027-01-01"}},
 	})
 	before := server.get(t, id)
 	require.Equal(t, []string{"family", "streaming"}, server.tagNames(t, id))

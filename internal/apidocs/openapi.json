@@ -495,6 +495,36 @@
           }
         }
       },
+      "PriceComponent": {
+        "type": "object",
+        "required": [
+          "label",
+          "amount",
+          "unit"
+        ],
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "What the price is for, such as `Unit price`."
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Price per `unit` in the subscription's currency. Not rounded."
+          },
+          "unit": {
+            "type": "string",
+            "maxLength": 30,
+            "description": "What `amount` is charged for, such as `kWh`, `m³`, `month` or `year`."
+          },
+          "valid_from": {
+            "type": "string",
+            "format": "date",
+            "description": "Date the price applies from. Left out when not recorded."
+          }
+        }
+      },
       "Subscription": {
         "type": "object",
         "properties": {
@@ -566,6 +596,13 @@
           "contract_number": {
             "type": "string",
             "description": "The provider's number for this contract or policy, as a cancellation letter has to name it. Empty when not set."
+          },
+          "price_components": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceComponent"
+            },
+            "description": "What a metered price is made of, such as base fee and unit price. Information only: `cost` stays the amount that is paid and the only value used in totals. Empty when not set."
           },
           "start_date": {
             "type": "string",
@@ -779,6 +816,14 @@
             "type": "string",
             "maxLength": 100,
             "description": "The provider's number for this contract or policy. Surrounding whitespace is trimmed; an empty string clears it. A duplicated subscription starts without one."
+          },
+          "price_components": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceComponent"
+            },
+            "maxItems": 20,
+            "description": "Replaces the stored list. In a form-encoded body, send the list as a JSON string. An empty list or string clears it; leaving it out, or sending `null`, keeps it."
           },
           "start_date": {
             "type": "string",

@@ -76,6 +76,8 @@ func newMCPServer(subscriptionService *service.SubscriptionService, settingsServ
 
 		CancellationNoticeDays int `json:"cancellation_notice_days,omitempty" jsonschema:"days of cancellation notice the provider requires before renewal; renewal reminders count down to renewal date minus this; 0 = none"`
 
+		PriceComponents []priceComponentInput `json:"price_components,omitempty" jsonschema:"parts of a metered price such as base fee and unit price; information only, cost stays the amount that is paid; at most 20"`
+
 		ToCancel             *bool `json:"to_cancel,omitempty" jsonschema:"remind the user to cancel before the deadline instead of sending renewal reminders; applies to Active and Trial subscriptions; defaults to false"`
 		ToCancelReminderDays *int  `json:"to_cancel_reminder_days,omitempty" jsonschema:"days before the deadline to start the to-cancel reminder: 3, 5, or 14; defaults to 3"`
 	}
@@ -134,6 +136,9 @@ func newMCPServer(subscriptionService *service.SubscriptionService, settingsServ
 		if sub.ContractNumber, err = parseReferenceNumber("contract_number", input.ContractNumber); err != nil {
 			return nil, nil, err
 		}
+		if sub.PriceComponents, err = parsePriceComponents(input.PriceComponents); err != nil {
+			return nil, nil, err
+		}
 		if sub.MinimumTermEnd, err = parseOptionalDate("minimum_term_end", input.MinimumTermEnd); err != nil {
 			return nil, nil, err
 		}
@@ -168,6 +173,8 @@ func newMCPServer(subscriptionService *service.SubscriptionService, settingsServ
 		CategoryID       uint    `json:"category_id,omitempty" jsonschema:"new category ID; 0 makes it uncategorized"`
 
 		CancellationNoticeDays int `json:"cancellation_notice_days,omitempty" jsonschema:"new cancellation notice period in days; 0 clears it"`
+
+		PriceComponents []priceComponentInput `json:"price_components,omitempty" jsonschema:"new list of price components, replacing the stored list; an empty list clears it"`
 
 		ToCancel             *bool `json:"to_cancel,omitempty" jsonschema:"whether to remind the user to cancel before the deadline instead of sending renewal reminders; setting status to Cancelled clears it"`
 		ToCancelReminderDays *int  `json:"to_cancel_reminder_days,omitempty" jsonschema:"days before the deadline to start the to-cancel reminder: 3, 5, or 14"`
@@ -235,6 +242,11 @@ func newMCPServer(subscriptionService *service.SubscriptionService, settingsServ
 		}
 		if _, ok := provided["contract_number"]; ok {
 			if existing.ContractNumber, err = parseReferenceNumber("contract_number", input.ContractNumber); err != nil {
+				return nil, nil, err
+			}
+		}
+		if _, ok := provided["price_components"]; ok {
+			if existing.PriceComponents, err = parsePriceComponents(input.PriceComponents); err != nil {
 				return nil, nil, err
 			}
 		}
@@ -378,6 +390,22 @@ func parseReferenceNumber(field, value string) (string, error) {
 		return "", fmt.Errorf("%s must be at most %d characters", field, models.MaxReferenceNumberLength)
 	}
 	return value, nil
+}
+
+// priceComponentInput is models.PriceComponent with descriptions for the tool schema.
+type priceComponentInput struct {
+	Label     string  `json:"label" jsonschema:"what the price is for, e.g. Unit price; at most 100 characters"`
+	Amount    float64 `json:"amount" jsonschema:"price per unit in the subscription's currency; 0 or more"`
+	Unit      string  `json:"unit" jsonschema:"what the amount is charged for, e.g. kWh, m³, month or year; at most 30 characters"`
+	ValidFrom string  `json:"valid_from,omitempty" jsonschema:"date in YYYY-MM-DD format the price applies from"`
+}
+
+func parsePriceComponents(input []priceComponentInput) (models.PriceComponents, error) {
+	components := make(models.PriceComponents, len(input))
+	for i, component := range input {
+		components[i] = models.PriceComponent(component)
+	}
+	return components.Normalize()
 }
 
 // validateMinimumTerm rejects a minimum term that ends on or before the start date.

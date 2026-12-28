@@ -435,6 +435,30 @@ func TestMCPServerOverStdio(t *testing.T) {
 		call("delete_subscription", map[string]any{"id": sub.ID})
 	})
 
+	t.Run("price components", func(t *testing.T) {
+		type priced struct {
+			ID              uint                   `json:"id"`
+			PriceComponents models.PriceComponents `json:"price_components"`
+		}
+		prices := []map[string]any{
+			{"label": " Base fee ", "amount": 101.28, "unit": "year"},
+			{"label": "Unit price", "amount": 0.243, "unit": "kWh", "valid_from": "2027-01-01"},
+		}
+		want := models.PriceComponents{
+			{Label: "Base fee", Amount: 101.28, Unit: "year"},
+			{Label: "Unit price", Amount: 0.243, Unit: "kWh", ValidFrom: "2027-01-01"},
+		}
+		var sub, out priced
+		decode(call("create_subscription", map[string]any{"name": "MCP Electricity", "cost": 78, "schedule": "Monthly", "price_components": prices}), &sub)
+		require.Equal(t, want, sub.PriceComponents)
+		decode(call("update_subscription", map[string]any{"id": sub.ID, "notes": "unrelated"}), &out)
+		require.Equal(t, want, out.PriceComponents, "an omitted list is kept")
+		require.Contains(t, callError("update_subscription", map[string]any{"id": sub.ID, "price_components": []map[string]any{{"label": "x", "amount": -1, "unit": "kWh"}}}), "must not be negative")
+		decode(call("update_subscription", map[string]any{"id": sub.ID, "price_components": []any{}}), &out)
+		require.Empty(t, out.PriceComponents, "an empty list clears it")
+		call("delete_subscription", map[string]any{"id": sub.ID})
+	})
+
 	t.Run("deleting a tagged subscription keeps shared tags", func(t *testing.T) {
 		var first, second subscription
 		decode(call("create_subscription", map[string]any{"name": "MCP Tagged A", "cost": 1, "schedule": "Monthly"}), &first)

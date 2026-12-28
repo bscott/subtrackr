@@ -283,6 +283,54 @@
                 </select>
             </div>
 
+            <!-- Price Components (optional). The hidden field holds the list as JSON;
+                 the script below builds one row per entry from the template. The field has
+                 no id on purpose: while HTMX settles a swap, an element whose id was already
+                 on the page briefly carries the old attributes, here the previous list. -->
+            <div class="md:col-span-2" id="price-components" role="group" aria-labelledby="price-components-title" aria-describedby="price-components-help">
+                <div id="price-components-title" class="text-sm font-medium text-gray-700 dark:text-gray-300">{{t .Lang "form.price_components"}}</div>
+                <p id="price-components-help" class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{t .Lang "form.price_components_help"}}</p>
+                <input type="hidden" name="price_components" value="{{if .Subscription}}{{.Subscription.PriceComponents.JSON}}{{else}}[]{{end}}">
+                <datalist id="price-component-units">
+                    <option value="kWh"></option>
+                    <option value="m³"></option>
+                    <option value="{{t .Lang "form.price_component_unit_month"}}"></option>
+                    <option value="{{t .Lang "form.price_component_unit_year"}}"></option>
+                </datalist>
+                <div id="price-component-rows"></div>
+                <template id="price-component-template">
+                    <div class="mt-3 flex items-end gap-2">
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-2 flex-1">
+                            <label class="block text-xs text-gray-600 dark:text-gray-400">{{t .Lang "form.price_component_label"}}
+                                <input type="text" data-field="label" maxlength="100" autocomplete="off" placeholder="{{t .Lang "form.price_component_label_placeholder"}}"
+                                       class="mt-1 w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-colors duration-150">
+                            </label>
+                            <label class="block text-xs text-gray-600 dark:text-gray-400">{{t .Lang "form.price_component_amount"}}
+                                <input type="number" data-field="amount" min="0" step="any" autocomplete="off"
+                                       class="mt-1 w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-colors duration-150">
+                            </label>
+                            <label class="block text-xs text-gray-600 dark:text-gray-400">{{t .Lang "form.price_component_unit"}}
+                                <input type="text" data-field="unit" maxlength="30" autocomplete="off" list="price-component-units" placeholder="kWh"
+                                       class="mt-1 w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-colors duration-150">
+                            </label>
+                            <label class="block text-xs text-gray-600 dark:text-gray-400">{{t .Lang "form.price_component_valid_from"}}
+                                <input type="date" data-field="valid_from"
+                                       class="mt-1 w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-colors duration-150">
+                            </label>
+                        </div>
+                        <button type="button" data-remove title="{{t .Lang "form.price_component_remove"}}" aria-label="{{t .Lang "form.price_component_remove"}}"
+                                class="p-2 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 transition-colors duration-150">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                            </svg>
+                        </button>
+                    </div>
+                </template>
+                <button type="button" id="add-price-component" class="mt-3 text-sm font-medium text-primary hover:text-primary/80 disabled:opacity-50">
+                    + {{t .Lang "form.price_component_add"}}
+                </button>
+            </div>
+
             <!-- Notes -->
             <div class="md:col-span-2">
                 <label for="notes" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{{t .Lang "form.notes"}}</label>
@@ -425,6 +473,67 @@
             if (event.target.name === 'cancellation_notice_days') refreshPreview();
         });
     }
+})();
+
+// Price components: rows are edited here and posted as one JSON list.
+(function initPriceComponents() {
+    const maxRows = 20;
+    const stored = document.querySelector('#price-components input[name="price_components"]');
+    const rows = document.getElementById('price-component-rows');
+    const template = document.getElementById('price-component-template');
+    const addButton = document.getElementById('add-price-component');
+    if (!stored || !rows || !template || !addButton) return;
+
+    const field = (row, name) => row.querySelector(`[data-field="${name}"]`);
+
+    function sync() {
+        const components = [];
+        for (const row of rows.children) {
+            const label = field(row, 'label');
+            const amount = field(row, 'amount');
+            const unit = field(row, 'unit');
+            const validFrom = field(row, 'valid_from');
+            // A row left completely empty is ignored; any other row must be complete.
+            const used = [label, amount, unit, validFrom].some(input => input.value !== '' || input.validity.badInput);
+            for (const input of [label, amount, unit]) input.required = used;
+            if (!used) continue;
+            const component = {
+                label: label.value,
+                amount: amount.value === '' ? null : Number(amount.value),
+                unit: unit.value,
+            };
+            if (validFrom.value) component.valid_from = validFrom.value;
+            components.push(component);
+        }
+        stored.value = JSON.stringify(components);
+        addButton.disabled = rows.children.length >= maxRows;
+    }
+
+    function addRow(component) {
+        const row = template.content.firstElementChild.cloneNode(true);
+        for (const [name, value] of Object.entries(component || {})) {
+            const input = field(row, name);
+            if (input) input.value = value;
+        }
+        row.querySelector('[data-remove]').addEventListener('click', function () {
+            row.remove();
+            sync();
+            addButton.focus({ preventScroll: true });
+        });
+        rows.appendChild(row);
+        return row;
+    }
+
+    const components = JSON.parse(stored.value || '[]');
+    components.forEach(component => addRow(component));
+    sync();
+    rows.addEventListener('input', sync);
+    rows.addEventListener('change', sync);
+    addButton.addEventListener('click', function () {
+        const row = addRow();
+        sync();
+        field(row, 'label').focus();
+    });
 })();
 
 // Inline category creation functions
