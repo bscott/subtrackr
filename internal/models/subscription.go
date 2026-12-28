@@ -49,6 +49,8 @@ type Subscription struct {
 	LastToCancelReminderAnchor     *time.Time `json:"last_to_cancel_reminder_anchor" gorm:""`   // Tracks which deadline the last to-cancel reminder was for
 	CreatedAt                      time.Time  `json:"created_at" gorm:"autoCreateTime"`
 	UpdatedAt                      time.Time  `json:"updated_at" gorm:"autoUpdateTime"`
+
+	PriceComponents PriceComponents `json:"price_components"` // What a metered price is made of; information only, Cost stays the amount that is paid
 }
 
 // HasAutopaySetting reports whether the payment mode has been recorded.

@@ -314,6 +314,37 @@ func parseReferenceNumber(label, val string) (string, string) {
 	return val, ""
 }
 
+// parsePriceComponents reads the posted price components, a JSON list that may
+// be empty to clear them, and returns an error message for the user when the
+// list is not acceptable.
+func parsePriceComponents(val string) (models.PriceComponents, string) {
+	if strings.TrimSpace(val) == "" {
+		return nil, ""
+	}
+	// Amount is a pointer so a component without one is refused, not stored as 0.
+	var posted []struct {
+		models.PriceComponent
+		Amount *float64 `json:"amount"`
+	}
+	if err := json.Unmarshal([]byte(val), &posted); err != nil {
+		return nil, "Price components must be a list of objects with label, amount, unit and optionally valid_from."
+	}
+	components := make(models.PriceComponents, len(posted))
+	for i, p := range posted {
+		if p.Amount == nil {
+			return nil, fmt.Sprintf("Price component %d: amount is required.", i+1)
+		}
+		components[i] = p.PriceComponent
+		components[i].Amount = *p.Amount
+	}
+	components, err := components.Normalize()
+	if err != nil {
+		msg := err.Error()
+		return nil, strings.ToUpper(msg[:1]) + msg[1:] + "."
+	}
+	return components, ""
+}
+
 // truncateReferenceNumber trims a restored customer or contract number and cuts
 // it to the length the form accepts.
 func truncateReferenceNumber(val string) string {
@@ -1010,6 +1041,10 @@ func (h *SubscriptionHandler) CreateSubscription(c *gin.Context) {
 		respondSubscriptionFormError(c, msg)
 		return
 	}
+	if subscription.PriceComponents, msg = parsePriceComponents(c.PostForm("price_components")); msg != "" {
+		respondSubscriptionFormError(c, msg)
+		return
+	}
 	subscription.URL = c.PostForm("url")
 	subscription.IconURL = c.PostForm("icon_url")
 	subscription.Notes = c.PostForm("notes")
@@ -1230,6 +1265,14 @@ func (h *SubscriptionHandler) UpdateSubscription(c *gin.Context) {
 			return
 		}
 		existing.ContractNumber = parsed
+	}
+	if val, ok := c.GetPostForm("price_components"); ok {
+		parsed, msg := parsePriceComponents(val)
+		if msg != "" {
+			respondSubscriptionFormError(c, msg)
+			return
+		}
+		existing.PriceComponents = parsed
 	}
 
 	// Track URL changes for logo refresh
@@ -1504,7 +1547,7 @@ func (h *SubscriptionHandler) ExportCSV(c *gin.Context) {
 	defer writer.Flush()
 
 	// Write CSV header
-	header := []string{"ID", "Name", "Category", "Cost", "Currency", "Schedule", "Schedule Interval", "Status", "Payment Method", "Autopay", "Account", "Start Date", "Renewal Date", "Cancellation Date", "Cancellation Notice Days", "URL", "Notes", "Usage", "Created At", "To Cancel", "To Cancel Reminder Days", "Customer Number", "Contract Number", "Minimum Term End"}
+	header := []string{"ID", "Name", "Category", "Cost", "Currency", "Schedule", "Schedule Interval", "Status", "Payment Method", "Autopay", "Account", "Start Date", "Renewal Date", "Cancellation Date", "Cancellation Notice Days", "URL", "Notes", "Usage", "Created At", "To Cancel", "To Cancel Reminder Days", "Customer Number", "Contract Number", "Minimum Term End", "Price Components"}
 	writer.Write(header)
 
 	// Write subscription data
@@ -1546,6 +1589,7 @@ func (h *SubscriptionHandler) ExportCSV(c *gin.Context) {
 			csvText(sub.CustomerNumber),
 			csvText(sub.ContractNumber),
 			formatDate(sub.MinimumTermEnd),
+			csvText(sub.PriceComponents.Text(currency)),
 		}
 		writer.Write(record)
 	}
@@ -1699,6 +1743,7 @@ func (h *SubscriptionHandler) RestoreData(c *gin.Context) {
 		// The form and API limit these; a hand-edited backup is held to the same.
 		sub.CustomerNumber = truncateReferenceNumber(sub.CustomerNumber)
 		sub.ContractNumber = truncateReferenceNumber(sub.ContractNumber)
+		sub.PriceComponents = sub.PriceComponents.NormalizeRestored()
 
 		sub.ID = 0
 		sub.Category = models.Category{}

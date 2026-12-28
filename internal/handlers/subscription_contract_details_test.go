@@ -212,6 +212,7 @@ func TestDuplicateSubscription_StartsWithoutContractNumber(t *testing.T) {
 	assert.NotNil(t, stored.MinimumTermEnd)
 }
 
+// Only the price components (#185) were added after them.
 func TestExportCSV_ContractDetailColumnsAreTrailing(t *testing.T) {
 	_, router, _ := newContractDetailsHandler(t)
 	createViaForm(t, router, "customer_number=K-1&contract_number=V-1&start_date=2026-01-01&minimum_term_end=2028-01-01")
@@ -223,8 +224,8 @@ func TestExportCSV_ContractDetailColumnsAreTrailing(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, records, 2)
 	header := records[0]
-	assert.Equal(t, []string{"Customer Number", "Contract Number", "Minimum Term End"}, header[len(header)-3:])
-	assert.Equal(t, []string{"K-1", "V-1", "2028-01-01"}, records[1][len(records[1])-3:])
+	assert.Equal(t, []string{"Customer Number", "Contract Number", "Minimum Term End"}, header[len(header)-4:len(header)-1])
+	assert.Equal(t, []string{"K-1", "V-1", "2028-01-01"}, records[1][len(records[1])-4:len(records[1])-1])
 }
 
 func TestBackupRestore_KeepsContractDetails(t *testing.T) {

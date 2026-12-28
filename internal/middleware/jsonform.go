@@ -51,6 +51,16 @@ func JSONBodyAsForm() gin.HandlerFunc {
 				form.Set(key, tags)
 				continue
 			}
+			// A list keeps its JSON form, which is what the form posts too.
+			if list, ok := value.([]any); ok && key == "price_components" {
+				encoded, err := json.Marshal(list)
+				if err != nil {
+					c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "invalid price_components"})
+					return
+				}
+				form.Set(key, string(encoded))
+				continue
+			}
 			form.Set(key, fmt.Sprint(value))
 		}
 		c.Request.PostForm = form

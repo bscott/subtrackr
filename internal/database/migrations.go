@@ -85,6 +85,7 @@ func runMigrations(db *gorm.DB) error {
 		migrateCancellationNoticeDays,
 		migrateToCancel,
 		migrateContractDetails,
+		migratePriceComponents,
 	}
 
 	for _, migration := range migrations {
@@ -729,6 +730,23 @@ func migrateToCancel(db *gorm.DB) error {
 		if err := db.Migrator().AddColumn(&models.Subscription{}, field); err != nil {
 			return fmt.Errorf("failed to add %s column: %w", field, err)
 		}
+	}
+	return nil
+}
+
+// migratePriceComponents adds the optional price components (#185), empty on
+// existing rows. As in migrateToCancel, GORM adds the column itself and a
+// failure stops startup, because the queries need it.
+func migratePriceComponents(db *gorm.DB) error {
+	if !db.Migrator().HasTable(&models.Subscription{}) {
+		return nil // A new database gets this column from AutoMigrate.
+	}
+	if db.Migrator().HasColumn(&models.Subscription{}, "PriceComponents") {
+		return nil
+	}
+	log.Println("Running migration: Adding PriceComponents field...")
+	if err := db.Migrator().AddColumn(&models.Subscription{}, "PriceComponents"); err != nil {
+		return fmt.Errorf("failed to add PriceComponents column: %w", err)
 	}
 	return nil
 }

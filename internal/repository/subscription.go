@@ -88,8 +88,8 @@ func (r *SubscriptionRepository) Create(subscription *models.Subscription) (*mod
 						payment_method, autopay, account, customer_number, contract_number, start_date, renewal_date,
 						cancellation_date, minimum_term_end, cancellation_notice_days, url, icon_url, notes, usage, reminder_enabled,
 						to_cancel, to_cancel_reminder_days, last_to_cancel_reminder_sent, last_to_cancel_reminder_anchor,
-						date_calculation_version, created_at, updated_at
-					) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+						date_calculation_version, price_components, created_at, updated_at
+					) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 					subscription.Name, subscription.Label, subscription.Cost, subscription.Schedule, subscription.ScheduleInterval, subscription.ShareCount,
 					subscription.Status, categoryColumnValue(subscription.CategoryID), categoryName, subscription.OriginalCurrency,
 					subscription.PaymentMethod, subscription.Autopay, subscription.Account,
@@ -98,7 +98,7 @@ func (r *SubscriptionRepository) Create(subscription *models.Subscription) (*mod
 					subscription.CancellationDate, subscription.MinimumTermEnd, models.ClampCancellationNoticeDays(subscription.CancellationNoticeDays), subscription.URL, subscription.IconURL,
 					subscription.Notes, subscription.Usage, subscription.ReminderEnabled,
 					subscription.ToCancel, subscription.ToCancelReminderDays, subscription.LastToCancelReminderSent, subscription.LastToCancelReminderAnchor,
-					subscription.DateCalculationVersion,
+					subscription.DateCalculationVersion, subscription.PriceComponents,
 					time.Now(), time.Now())
 
 				if result.Error != nil {
@@ -230,6 +230,7 @@ func (r *SubscriptionRepository) Update(id uint, subscription *models.Subscripti
 	existing.Status = subscription.Status
 	existing.CategoryID = subscription.CategoryID
 	existing.OriginalCurrency = subscription.OriginalCurrency
+	existing.PriceComponents = subscription.PriceComponents
 	existing.PaymentMethod = subscription.PaymentMethod
 	existing.Autopay = subscription.Autopay
 	existing.Account = subscription.Account
@@ -278,6 +279,7 @@ func (r *SubscriptionRepository) Update(id uint, subscription *models.Subscripti
 				"category_id":                       categoryColumnValue(existing.CategoryID),
 				"category":                          categoryName,
 				"original_currency":                 existing.OriginalCurrency,
+				"price_components":                  existing.PriceComponents,
 				"payment_method":                    existing.PaymentMethod,
 				"autopay":                           existing.Autopay,
 				"account":                           existing.Account,

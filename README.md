@@ -500,6 +500,15 @@ The `minimum_term_end` field holds the first date a contract with a minimum term
 
 The optional `customer_number` and `contract_number` fields hold the provider's numbers that a call or a cancellation letter has to quote (up to 100 characters each). Both are searchable in the subscription list and included in the CSV and JSON exports and in backups.
 
+The optional `price_components` list holds what a metered price is made of, for example the base fee and the unit price of an electricity contract. Each entry has a `label`, an `amount` in the subscription's currency, the `unit` it is charged for (such as `kWh`, `m³`, `month` or `year`) and optionally `valid_from` (`YYYY-MM-DD`). It is information only: `cost` stays the amount that is paid and the only value used in totals. Sending the field replaces the whole list (at most 20 entries), an empty list clears it, and leaving it out (or `null`) keeps it. In a form-encoded body, send the list as a JSON string:
+
+```json
+{"price_components": [
+  {"label": "Base fee", "amount": 101.28, "unit": "year"},
+  {"label": "Unit price", "amount": 0.243, "unit": "kWh", "valid_from": "2027-01-01"}
+]}
+```
+
 #### OpenAPI Specification
 
 | Method | Endpoint | Description |
