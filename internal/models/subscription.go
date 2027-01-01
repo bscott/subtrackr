@@ -462,6 +462,16 @@ func (s *Subscription) BeforeUpdate(tx *gorm.DB) error {
 //   - Example: Jan 31 + 1 month = Feb 28 (preserves month-end semantics)
 //   - Recommended for new subscriptions and can be migrated via migrate-dates command
 func (s *Subscription) calculateNextRenewalDate() {
+	// Without a start date, count on from the renewal date that passed. Counting
+	// from today moved the billing day to the day the app was opened.
+	if s.StartDate == nil && s.RenewalDate != nil && !s.RenewalDate.After(time.Now()) {
+		next := *s
+		next.StartDate = s.RenewalDate
+		next.calculateNextRenewalDate()
+		s.RenewalDate = next.RenewalDate
+		return
+	}
+
 	// Use versioned calculation approach
 	switch s.DateCalculationVersion {
 	case 2:

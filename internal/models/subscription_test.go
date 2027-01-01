@@ -1100,3 +1100,18 @@ func TestSubscription_RenewalDateV2WithInterval(t *testing.T) {
 	assert.Equal(t, expectedYear, sub.RenewalDate.Year(), "Every 2 Years V2 should be 2 years from start")
 }
 
+func TestSubscription_PassedRenewalDateWithoutStartDate(t *testing.T) {
+	passed := time.Now().AddDate(0, 0, -10)
+	for _, version := range []int{1, 2} {
+		sub := &Subscription{
+			Schedule:               "Weekly",
+			Status:                 "Active",
+			RenewalDate:            &passed,
+			DateCalculationVersion: version,
+		}
+		sub.calculateNextRenewalDate()
+		assert.Equal(t, passed.AddDate(0, 0, 14).Format("2006-01-02"), sub.RenewalDate.Format("2006-01-02"),
+			"version %d should keep the day of the week", version)
+		assert.Nil(t, sub.StartDate)
+	}
+}
